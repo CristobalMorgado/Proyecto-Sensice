@@ -19,7 +19,6 @@ from core.security.permissions import (
     IsSensIceAdmin,
     IsSensIceAuthenticated,
     get_client_ip,
-    require_auth,
     require_role,
     resolve_authenticated_user,
 )
@@ -160,22 +159,6 @@ def password_reset_confirm_view(request: HttpRequest, token: str) -> HttpRespons
             "token_valid": token_valid,
             "token_error": token_error,
             "form_error": form_error,
-        },
-    )
-
-
-@require_auth
-def dashboard_shell_view(request: HttpRequest) -> HttpResponse:
-    """
-    Vista autenticada inicial del Dashboard (Paso 3).
-    En el Paso 5 se reemplazará por el monitor en tiempo real con Chart.js y alertas.
-    """
-    return render(
-        request,
-        "accounts/dashboard_placeholder.html",
-        {
-            "page_title": "Monitor en Vivo — SensIce",
-            "active_nav": "monitor",
         },
     )
 

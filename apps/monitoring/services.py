@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import logging
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -32,6 +32,7 @@ from apps.monitoring.repositories import (
 )
 from core.exceptions import DomainValidationError, ResourceNotFoundError
 from core.notifications.smtp_service import SmtpNotificationService
+from core.security.validators import validate_temperature_range
 
 app_logger = logging.getLogger("sensice.app")
 security_logger = logging.getLogger("sensice.security")
@@ -378,3 +379,172 @@ class TelemetryAndAlertService:
             actor_user["rol"],
         )
         return serialize_incident(self.incidente_repo.find_by_id(inc["_id"]))
+
+
+def serialize_equipment(doc: dict[str, Any]) -> dict[str, Any]:
+    umbral_en = doc.get("umbral_actualizado_en")
+    return {
+        "id": str(doc["_id"]),
+        "codigo_equipo": doc["codigo_equipo"],
+        "nombre": doc.get("nombre", doc["codigo_equipo"]),
+        "ubicacion": doc.get("ubicacion", ""),
+        "estado_actual": doc.get("estado_actual", "OPTIMO"),
+        "temp_min": round(float(doc.get("temp_min", 2.0)), 2),
+        "temp_max": round(float(doc.get("temp_max", 8.0)), 2),
+        "umbral_actualizado_por_nombre": doc.get(
+            "umbral_actualizado_por_nombre", "Configuración Inicial"
+        ),
+        "umbral_actualizado_en": (
+            umbral_en.isoformat() if isinstance(umbral_en, datetime) else None
+        ),
+    }
+
+
+def serialize_reading(doc: dict[str, Any]) -> dict[str, Any]:
+    ts = doc.get("timestamp")
+    return {
+        "id": str(doc["_id"]),
+        "timestamp": ts.isoformat() if isinstance(ts, datetime) else None,
+        "temperatura": round(float(doc.get("temperatura", 0.0)), 2),
+        "estado_energia": doc.get("estado_energia", "NORMAL"),
+        "evento": doc.get("evento", "NORMAL"),
+    }
+
+
+class MonitorDashboardService:
+    """Entrega la vista en tiempo real del Dashboard y ventanas temporales (HU02 / WF02)."""
+
+    ALLOWED_WINDOWS = {"recent", "24h", "7d"}
+
+    def __init__(
+        self,
+        *,
+        equipo_repo: EquipoRepository | None = None,
+        lectura_repo: LecturaRepository | None = None,
+        incidente_repo: IncidenteRepository | None = None,
+        insumo_repo: InsumoRepository | None = None,
+    ) -> None:
+        self.equipo_repo = equipo_repo or EquipoRepository()
+        self.lectura_repo = lectura_repo or LecturaRepository()
+        self.incidente_repo = incidente_repo or IncidenteRepository()
+        self.insumo_repo = insumo_repo or InsumoRepository()
+
+    def get_live_snapshot(
+        self,
+        *,
+        window: str = "recent",
+        codigo_equipo: str | None = None,
+    ) -> dict[str, Any]:
+        selected_window = window if window in self.ALLOWED_WINDOWS else "recent"
+        code = codigo_equipo or settings.SENSICE["DEFAULT_EQUIPMENT_CODE"]
+        equipo = self.equipo_repo.find_by_code(code)
+        if not equipo:
+            raise ResourceNotFoundError(
+                f"El equipo '{code}' no está inicializado. Ejecuta seed_sensice."
+            )
+
+        equipo_id = equipo["_id"]
+        now_utc = datetime.now(timezone.utc)
+
+        if selected_window == "24h":
+            raw_series = self.lectura_repo.find_by_date_range(
+                equipo_id, start_utc=now_utc - timedelta(hours=24), limit=350
+            )
+        elif selected_window == "7d":
+            raw_series = self.lectura_repo.find_by_date_range(
+                equipo_id, start_utc=now_utc - timedelta(days=7), limit=600
+            )
+        else:
+            raw_series = self.lectura_repo.get_latest(equipo_id, limit=36)
+
+        latest_docs = self.lectura_repo.get_latest(equipo_id, limit=1)
+        ultima_lectura = serialize_reading(latest_docs[0]) if latest_docs else None
+
+        # Orden cronológico ascendente para Chart.js (izquierda -> derecha)
+        ordered_series = [serialize_reading(doc) for doc in reversed(raw_series)]
+
+        temps = [item["temperatura"] for item in ordered_series]
+        stats = {
+            "count": len(temps),
+            "min_temp": round(min(temps), 1) if temps else None,
+            "max_temp": round(max(temps), 1) if temps else None,
+            "avg_temp": round(sum(temps) / len(temps), 1) if temps else None,
+        }
+
+        incidentes_activos = [
+            serialize_incident(doc)
+            for doc in self.incidente_repo.get_active_incidents(equipo_id)
+        ]
+        insumos_activos_count = self.insumo_repo.count(
+            {"equipo_id": equipo_id, "activo": True}
+        )
+
+        return {
+            "window": selected_window,
+            "server_time": now_utc.isoformat(),
+            "equipo": serialize_equipment(equipo),
+            "ultima_lectura": ultima_lectura,
+            "series": ordered_series,
+            "stats": stats,
+            "incidentes_activos": incidentes_activos,
+            "insumos_activos_count": insumos_activos_count,
+        }
+
+
+class ThresholdService:
+    """Configuración y auditoría de umbrales térmicos exclusiva del rol ADMIN (HU04 / RF06)."""
+
+    def __init__(
+        self,
+        *,
+        equipo_repo: EquipoRepository | None = None,
+        lectura_repo: LecturaRepository | None = None,
+    ) -> None:
+        self.equipo_repo = equipo_repo or EquipoRepository()
+        self.lectura_repo = lectura_repo or LecturaRepository()
+
+    def get_thresholds(self, codigo_equipo: str | None = None) -> dict[str, Any]:
+        code = codigo_equipo or settings.SENSICE["DEFAULT_EQUIPMENT_CODE"]
+        equipo = self.equipo_repo.find_by_code(code)
+        if not equipo:
+            raise ResourceNotFoundError(f"El equipo '{code}' no existe.")
+        return serialize_equipment(equipo)
+
+    def update_thresholds(
+        self,
+        *,
+        temp_min: float,
+        temp_max: float,
+        actor_admin: dict[str, Any],
+        codigo_equipo: str | None = None,
+    ) -> dict[str, Any]:
+        min_val, max_val = validate_temperature_range(temp_min, temp_max)
+        code = codigo_equipo or settings.SENSICE["DEFAULT_EQUIPMENT_CODE"]
+        equipo = self.equipo_repo.find_by_code(code)
+        if not equipo:
+            raise ResourceNotFoundError(f"El equipo '{code}' no existe.")
+
+        equipo_id = equipo["_id"]
+        self.equipo_repo.update_thresholds(
+            equipo_id,
+            temp_min=min_val,
+            temp_max=max_val,
+            admin_id=ObjectId(actor_admin["id"]),
+            admin_name=actor_admin["nombre"],
+        )
+
+        # Recalcular estado actual frente a los nuevos umbrales si existe última lectura sin corte 220V
+        latest = self.lectura_repo.get_latest(equipo_id, limit=1)
+        if latest and latest[0].get("estado_energia") != "CORTE_220V":
+            last_temp = float(latest[0]["temperatura"])
+            new_state = "PREVENTIVO" if (last_temp < min_val or last_temp > max_val) else "OPTIMO"
+            self.equipo_repo.update_state(equipo_id, new_state)
+
+        security_logger.info(
+            "ADMIN %s actualizó umbrales de %s a [%.2f°C, %.2f°C].",
+            actor_admin["email"],
+            code,
+            min_val,
+            max_val,
+        )
+        return serialize_equipment(self.equipo_repo.find_by_id(equipo_id))

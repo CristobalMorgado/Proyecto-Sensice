@@ -1,0 +1,94 @@
+{% extends "layouts/app_layout.html" %}
+{% load static %}
+
+{% block title %}Configuración de Umbrales Térmicos | SensIce{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+{% endblock %}
+
+{% block app_content %}
+<section class="grid-cards grid-cards--2" id="thresholdsSection">
+    <article class="card">
+        <div class="card__header">
+            <div>
+                <h1 class="card__title">Configuración de Umbrales Térmicos (HU04)</h1>
+                <p class="card__subtitle">
+                    Define los límites mínimo y máximo aceptables para <strong>{{ SENSICE_EQUIPMENT_CODE }}</strong>. Los cambios se aplican de inmediato al motor de alertas.
+                </p>
+            </div>
+            <span class="badge badge--ice">Exclusivo ADMIN</span>
+        </div>
+
+        <div class="stack-md">
+            <div>
+                <span class="form-label">Presets clínicos rápidos</span>
+                <div class="preset-row">
+                    <button type="button" class="btn btn--secondary btn--sm" data-preset-min="2.0" data-preset-max="8.0">
+                        Cadena de Frío Vacunas (2,0 °C – 8,0 °C)
+                    </button>
+                    <button type="button" class="btn btn--secondary btn--sm" data-preset-min="2.0" data-preset-max="6.0">
+                        Control Estricto (2,0 °C – 6,0 °C)
+                    </button>
+                </div>
+            </div>
+
+            <form id="formThresholds" class="stack-md" autocomplete="off" novalidate>
+                <div class="form-grid form-grid--2">
+                    <div class="form-group">
+                        <label class="form-label" for="thresholdMin">Temperatura Mínima (°C) *</label>
+                        <input type="number" step="0.1" min="-50" max="80" id="thresholdMin" required class="form-input">
+                    </div>
+
+                    <div class="form-group">
+                        <label class="form-label" for="thresholdMax">Temperatura Máxima (°C) *</label>
+                        <input type="number" step="0.1" min="-50" max="80" id="thresholdMax" required class="form-input">
+                    </div>
+                </div>
+
+                <div id="thresholdError" class="alert-box alert-box--error is-hidden" role="alert"></div>
+
+                <div class="btn-group">
+                    <button type="submit" id="btnSaveThresholds" class="btn btn--primary">
+                        Guardar y Aplicar Umbrales
+                    </button>
+                    <a class="btn btn--secondary" href="{% url 'dashboard' %}">Volver al Monitor</a>
+                </div>
+            </form>
+        </div>
+    </article>
+
+    <article class="card">
+        <div class="card__header">
+            <div>
+                <h2 class="card__title">Auditoría de Configuración (OWASP A09)</h2>
+                <p class="card__subtitle">Trazabilidad oficial del último cambio aplicado al equipo piloto.</p>
+            </div>
+            <span id="thresholdEquipStatus" class="badge badge--ok">Cargando...</span>
+        </div>
+
+        <ul class="check-list">
+            <li class="check-list__item">
+                <span>Equipo monitoreado</span>
+                <strong id="auditEquipName">--</strong>
+            </li>
+            <li class="check-list__item">
+                <span>Rango vigente</span>
+                <strong id="auditCurrentRange">--</strong>
+            </li>
+            <li class="check-list__item">
+                <span>Última modificación por</span>
+                <strong id="auditUpdatedBy">--</strong>
+            </li>
+            <li class="check-list__item">
+                <span>Fecha y hora oficial</span>
+                <strong id="auditUpdatedAt">--</strong>
+            </li>
+        </ul>
+    </article>
+</section>
+{% endblock %}
+
+{% block page_js %}
+<script type="module" src="{% static 'js/pages/umbrales.js' %}"></script>
+{% endblock %}

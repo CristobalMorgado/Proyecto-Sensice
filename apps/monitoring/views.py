@@ -1,20 +1,72 @@
-"""Endpoints API REST para ingesta de telemetría IoT y gestión de incidentes críticos."""
+"""Vistas web (MVT) y endpoints REST (DRF) para monitoreo en vivo, ingesta IoT y umbrales."""
 
 from __future__ import annotations
 
 import logging
 
+from django.http import HttpRequest, HttpResponse
+from django.shortcuts import render
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.monitoring.serializers import IncidentAttendSerializer, TelemetryIngestSerializer
-from apps.monitoring.services import TelemetryAndAlertService
+from apps.monitoring.serializers import (
+    IncidentAttendSerializer,
+    TelemetryIngestSerializer,
+    ThresholdUpdateSerializer,
+)
+from apps.monitoring.services import (
+    MonitorDashboardService,
+    TelemetryAndAlertService,
+    ThresholdService,
+)
 from core.exceptions import DomainValidationError
 from core.security.iot_auth import IoTApiKeyAuthentication, IsValidIoTDevice
-from core.security.permissions import IsSensIceAuthenticated, get_client_ip
+from core.security.permissions import (
+    IsSensIceAdmin,
+    IsSensIceAuthenticated,
+    get_client_ip,
+    require_auth,
+    require_role,
+)
 
 security_logger = logging.getLogger("sensice.security")
+
+
+# ==============================================================================
+# Vistas Web MVT (Responsivas con RBAC en Servidor)
+# ==============================================================================
+
+
+@require_auth
+def dashboard_view(request: HttpRequest) -> HttpResponse:
+    """Dashboard principal de monitoreo térmico en tiempo real (HU02, HU05, HU06)."""
+    return render(
+        request,
+        "monitoring/dashboard.html",
+        {
+            "page_title": "Monitor en Vivo — SensIce",
+            "active_nav": "monitor",
+        },
+    )
+
+
+@require_role("ADMIN")
+def umbrales_page_view(request: HttpRequest) -> HttpResponse:
+    """Módulo exclusivo ADMIN para configurar y auditar umbrales térmicos (HU04 / RF06)."""
+    return render(
+        request,
+        "monitoring/umbrales.html",
+        {
+            "page_title": "Configuración de Umbrales — SensIce",
+            "active_nav": "umbrales",
+        },
+    )
+
+
+# ==============================================================================
+# Endpoints REST (DRF)
+# ==============================================================================
 
 
 class TelemetryIngestApiView(APIView):
@@ -51,6 +103,18 @@ class TelemetryIngestApiView(APIView):
         return Response(result["data"], status=result["http_status"])
 
 
+class LiveMonitorApiView(APIView):
+    """Snapshot ligero JSON para refrescar dashboard y gráfico Chart.js en < 2 s (HU02)."""
+
+    permission_classes = [IsSensIceAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        window = (request.query_params.get("window") or "recent").strip().lower()
+        service = MonitorDashboardService()
+        snapshot = service.get_live_snapshot(window=window)
+        return Response(snapshot)
+
+
 class ActiveIncidentsApiView(APIView):
     """Lista los incidentes críticos en estado ACTIVO para el equipo monitoreado."""
 
@@ -79,3 +143,30 @@ class AttendIncidentApiView(APIView):
             nota_atencion=serializer.validated_data.get("nota_atencion", ""),
         )
         return Response({"incidente": updated})
+
+
+class ThresholdsApiView(APIView):
+    """Consulta de umbrales (cualquier rol autenticado) y modificación exclusiva ADMIN (HU04)."""
+
+    def get_permissions(self):
+        if self.request.method == "GET":
+            return [IsSensIceAuthenticated()]
+        return [IsSensIceAdmin()]
+
+    def get(self, request: Request) -> Response:
+        service = ThresholdService()
+        return Response({"equipo": service.get_thresholds()})
+
+    def put(self, request: Request) -> Response:
+        serializer = ThresholdUpdateSerializer(data=request.data)
+        if not serializer.is_valid():
+            first_err = next(iter(serializer.errors.values()))[0]
+            raise DomainValidationError(str(first_err))
+
+        service = ThresholdService()
+        updated = service.update_thresholds(
+            temp_min=serializer.validated_data["temp_min"],
+            temp_max=serializer.validated_data["temp_max"],
+            actor_admin=request.sensice_user,
+        )
+        return Response({"equipo": updated})

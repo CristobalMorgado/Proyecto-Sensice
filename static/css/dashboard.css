@@ -1,0 +1,416 @@
+/* ==========================================================================
+   SensIce — Estilos del Monitor en Vivo (HU02/HU05/HU06) y Umbrales (HU04)
+   Mobile-First, sin estilos inline (100% compatible con CSP estricta).
+   ========================================================================== */
+
+@keyframes pulse-dot {
+    0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.45;
+        transform: scale(0.88);
+    }
+}
+
+/* --- Banners de Emergencia Prioritarios --- */
+.emergency-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.emergency-banner {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    padding: 1rem 1.15rem;
+    border-radius: var(--radius-md);
+    border: 2px solid transparent;
+    box-shadow: var(--shadow-card);
+}
+
+.emergency-banner--power {
+    background: linear-gradient(135deg, rgba(180, 83, 9, 0.94), rgba(146, 64, 14, 0.94));
+    border-color: #fcd34d;
+    color: #fffbeb;
+}
+
+.emergency-banner--thermal {
+    background: linear-gradient(135deg, rgba(185, 28, 28, 0.95), rgba(127, 29, 29, 0.95));
+    border-color: #fca5a5;
+    color: #fef2f2;
+}
+
+.emergency-banner__head {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+}
+
+.emergency-banner__icon {
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.emergency-banner__title {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+}
+
+.emergency-banner__desc {
+    margin: 0.25rem 0 0;
+    font-size: 0.85rem;
+    opacity: 0.95;
+}
+
+.emergency-banner__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+/* --- Tarjeta Hero de Estado Térmico --- */
+.monitor-hero {
+    border-width: 2px;
+    transition: border-color 220ms ease;
+}
+
+.monitor-hero__grid {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+.monitor-hero__identity {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.monitor-hero__title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.monitor-hero__title {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 800;
+}
+
+.status-dot {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    animation: pulse-dot 2s infinite;
+}
+
+.status-dot--ok {
+    background-color: var(--status-ok);
+    box-shadow: 0 0 12px rgba(16, 185, 129, 0.7);
+}
+
+.status-dot--warn {
+    background-color: var(--status-warn);
+    box-shadow: 0 0 12px rgba(245, 158, 11, 0.7);
+}
+
+.status-dot--critical {
+    background-color: var(--status-critical);
+    box-shadow: 0 0 14px rgba(239, 68, 68, 0.85);
+}
+
+.monitor-readout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    padding: 1rem 1.15rem;
+    background-color: var(--bg-900);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+}
+
+.monitor-readout__block {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+
+.monitor-readout__label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--text-secondary);
+}
+
+.monitor-temp {
+    font-size: 2.35rem;
+    font-weight: 800;
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+}
+
+.monitor-temp--ok {
+    color: var(--status-ok);
+}
+
+.monitor-temp--warn {
+    color: var(--status-warn);
+}
+
+.monitor-temp--critical {
+    color: var(--status-critical);
+}
+
+.power-indicator {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.95rem;
+    font-weight: 700;
+    margin-top: 0.35rem;
+}
+
+.power-indicator--ok {
+    color: var(--status-ok);
+}
+
+.power-indicator--warn {
+    color: var(--status-warn);
+}
+
+/* --- Mini KPIs de Ventana --- */
+.kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.kpi-tile {
+    background-color: var(--bg-800);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    padding: 0.9rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.kpi-tile__label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text-secondary);
+}
+
+.kpi-tile__value {
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+/* --- Gráfico Chart.js --- */
+.chart-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.chart-wrapper {
+    position: relative;
+    height: 290px;
+    width: 100%;
+    transition: height 200ms ease;
+}
+
+.chart-wrapper--expanded {
+    height: 460px;
+}
+
+/* --- Controles Interactivos de Tiempo y Zoom en la base del gráfico --- */
+.chart-controls {
+    margin-top: 1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--border-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}
+
+.chart-slider-block {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+}
+
+.chart-slider-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+
+.chart-slider-header strong {
+    color: var(--text-primary);
+}
+
+.chart-zoom-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.chart-zoom-slider-wrap {
+    flex: 1;
+    min-width: 150px;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.range-slider {
+    width: 100%;
+    height: 6px;
+    appearance: none;
+    -webkit-appearance: none;
+    background: var(--bg-700);
+    border-radius: var(--radius-pill);
+    outline: none;
+    cursor: pointer;
+}
+
+.range-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--ice-400);
+    border: 2px solid var(--bg-900);
+    box-shadow: 0 0 0 2px rgba(0, 187, 249, 0.3);
+    cursor: pointer;
+}
+
+.range-slider::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--ice-400);
+    border: 2px solid var(--bg-900);
+    box-shadow: 0 0 0 2px rgba(0, 187, 249, 0.3);
+    cursor: pointer;
+}
+
+.range-slider:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.3rem 0.75rem;
+    border-radius: var(--radius-pill);
+    background-color: var(--bg-900);
+    border: 1px solid var(--border-subtle);
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--ice-400);
+}
+
+.live-pill__dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--ice-400);
+    animation: pulse-dot 1.8s infinite;
+}
+
+/* --- Tarjetas de Incidentes Activos --- */
+.incident-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.incident-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.95rem 1rem;
+    background-color: var(--bg-900);
+    border: 1px solid var(--status-critical-border);
+    border-radius: var(--radius-md);
+}
+
+.incident-card__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+}
+
+/* --- Presets de Umbrales (HU04) --- */
+.preset-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+@media (min-width: 768px) {
+    .emergency-banner {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .monitor-hero__grid {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .monitor-readout {
+        min-width: 340px;
+    }
+
+    .kpi-strip {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .chart-wrapper {
+        height: 340px;
+    }
+
+    .chart-wrapper--expanded {
+        height: 540px;
+    }
+
+    .incident-card {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+}

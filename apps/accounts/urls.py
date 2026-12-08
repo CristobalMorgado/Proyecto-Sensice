@@ -14,6 +14,5 @@ urlpatterns = [
         views.password_reset_confirm_view,
         name="password_reset_confirm",
     ),
-    path("dashboard/", views.dashboard_shell_view, name="dashboard"),
     path("operadores/", views.operadores_page_view, name="operadores"),
 ]

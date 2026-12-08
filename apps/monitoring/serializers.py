@@ -1,4 +1,4 @@
-"""Serializadores DRF estrictos para ingesta de telemetría IoT y atención de incidentes."""
+"""Serializadores DRF estrictos para ingesta IoT, incidentes y umbrales térmicos."""
 
 from __future__ import annotations
 
@@ -54,3 +54,27 @@ class IncidentAttendSerializer(serializers.Serializer):
     nota_atencion = serializers.CharField(
         max_length=300, required=False, allow_blank=True, trim_whitespace=True
     )
+
+
+class ThresholdUpdateSerializer(serializers.Serializer):
+    """Valida la actualización de límites térmicos por el ADMIN (HU04 / RF06)."""
+
+    temp_min = serializers.FloatField(min_value=-50.0, max_value=80.0)
+    temp_max = serializers.FloatField(min_value=-50.0, max_value=80.0)
+
+    def validate_temp_min(self, value: float) -> float:
+        if math.isnan(value) or math.isinf(value):
+            raise serializers.ValidationError("La temperatura mínima debe ser un número válido.")
+        return round(float(value), 2)
+
+    def validate_temp_max(self, value: float) -> float:
+        if math.isnan(value) or math.isinf(value):
+            raise serializers.ValidationError("La temperatura máxima debe ser un número válido.")
+        return round(float(value), 2)
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        if attrs["temp_min"] >= attrs["temp_max"]:
+            raise serializers.ValidationError(
+                "La temperatura mínima debe ser estrictamente menor que la máxima."
+            )
+        return attrs
