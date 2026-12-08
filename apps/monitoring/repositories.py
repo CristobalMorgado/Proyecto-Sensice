@@ -1,0 +1,249 @@
+"""
+Repositorios de equipos de refrigeración, lecturas térmicas (append-only)
+e incidentes/alertas críticas en MongoDB Atlas.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from typing import Any
+
+from bson import ObjectId
+from pymongo import DESCENDING
+
+from core.db.base_repository import AppendOnlyRepository, BaseRepository
+from core.exceptions import ImmutabilityViolationError
+
+
+class EquipoRepository(BaseRepository):
+    """Gestiona equipos monitoreados (colección: equipos_refrigeracion)."""
+
+    collection_name = "equipos_refrigeracion"
+
+    def find_by_code(self, codigo_equipo: str) -> dict[str, Any] | None:
+        return self.find_one({"codigo_equipo": (codigo_equipo or "").strip()})
+
+    def find_by_api_key_hash(self, api_key_hash: str) -> dict[str, Any] | None:
+        return self.find_one({"api_key_hash": (api_key_hash or "").strip()})
+
+    def create_equipment(
+        self,
+        *,
+        codigo_equipo: str,
+        nombre: str,
+        ubicacion: str,
+        api_key_hash: str,
+        temp_min: float = 2.0,
+        temp_max: float = 8.0,
+        umbral_actualizado_por: ObjectId | None = None,
+        umbral_actualizado_por_nombre: str = "Configuración Inicial",
+    ) -> ObjectId:
+        now = datetime.now(timezone.utc)
+        document = {
+            "codigo_equipo": codigo_equipo.strip(),
+            "nombre": nombre.strip(),
+            "ubicacion": ubicacion.strip(),
+            "api_key_hash": api_key_hash,
+            "estado_actual": "OPTIMO",
+            "temp_min": float(temp_min),
+            "temp_max": float(temp_max),
+            "umbral_actualizado_por": umbral_actualizado_por,
+            "umbral_actualizado_por_nombre": umbral_actualizado_por_nombre,
+            "umbral_actualizado_en": now,
+            "creado_en": now,
+        }
+        return self.insert_one(document)
+
+    def update_state(self, equipo_id: str | ObjectId, estado_actual: str) -> bool:
+        return self.update_by_id(equipo_id, {"estado_actual": estado_actual})
+
+    def update_thresholds(
+        self,
+        equipo_id: str | ObjectId,
+        *,
+        temp_min: float,
+        temp_max: float,
+        admin_id: ObjectId,
+        admin_name: str,
+    ) -> bool:
+        return self.update_by_id(
+            equipo_id,
+            {
+                "temp_min": float(temp_min),
+                "temp_max": float(temp_max),
+                "umbral_actualizado_por": admin_id,
+                "umbral_actualizado_por_nombre": admin_name.strip(),
+                "umbral_actualizado_en": datetime.now(timezone.utc),
+            },
+        )
+
+    def rotate_api_key_hash(self, equipo_id: str | ObjectId, new_api_key_hash: str) -> bool:
+        return self.update_by_id(equipo_id, {"api_key_hash": new_api_key_hash})
+
+
+class LecturaRepository(AppendOnlyRepository):
+    """
+    Bitácora histórica de telemetría estrictamente de solo inserción (colección: lecturas_termicas).
+    Hereda de AppendOnlyRepository impidiendo edición o borrado (RNF03 / Ley 21.663 / Decreto 7).
+    """
+
+    collection_name = "lecturas_termicas"
+
+    def record_reading(
+        self,
+        *,
+        equipo_id: ObjectId,
+        temperatura: float,
+        estado_energia: str,
+        evento: str,
+        timestamp: datetime | None = None,
+    ) -> ObjectId:
+        document = {
+            "equipo_id": equipo_id,
+            "timestamp": timestamp or datetime.now(timezone.utc),
+            "temperatura": round(float(temperatura), 2),
+            "estado_energia": estado_energia,
+            "evento": evento,
+        }
+        return self.insert_one(document)
+
+    def get_latest(self, equipo_id: ObjectId, limit: int = 20) -> list[dict[str, Any]]:
+        return self.find_many(
+            query={"equipo_id": equipo_id},
+            sort=[("timestamp", DESCENDING)],
+            limit=limit,
+        )
+
+    def find_by_date_range(
+        self,
+        equipo_id: ObjectId,
+        *,
+        start_utc: datetime | None = None,
+        end_utc: datetime | None = None,
+        limit: int = 2000,
+    ) -> list[dict[str, Any]]:
+        query: dict[str, Any] = {"equipo_id": equipo_id}
+        if start_utc or end_utc:
+            ts_filter: dict[str, Any] = {}
+            if start_utc:
+                ts_filter["$gte"] = start_utc
+            if end_utc:
+                ts_filter["$lte"] = end_utc
+            query["timestamp"] = ts_filter
+        return self.find_many(query=query, sort=[("timestamp", DESCENDING)], limit=limit)
+
+
+class IncidenteRepository(BaseRepository):
+    """
+    Registro auditable de incidentes críticos (colección: incidentes_alertas).
+    Bloquea borrado y edición de los datos originales del evento; únicamente permite
+    registrar el resultado SMTP y confirmar atención operativa (ACTIVO -> ATENDIDO).
+    """
+
+    collection_name = "incidentes_alertas"
+
+    def update_by_id(self, record_id: str | ObjectId, fields: dict[str, Any]) -> bool:
+        raise ImmutabilityViolationError(
+            "Los incidentes críticos no pueden editarse libremente; usa marcar_atendido()."
+        )
+
+    def delete_by_id(self, record_id: str | ObjectId) -> bool:
+        raise ImmutabilityViolationError(
+            "Operación prohibida: los incidentes críticos de auditoría no pueden eliminarse."
+        )
+
+    def create_incident(
+        self,
+        *,
+        equipo_id: ObjectId,
+        lectura_id: ObjectId,
+        usuarios_notificados: list[ObjectId],
+        tipo_alerta: str,
+        temperatura_registrada: float,
+        notificado_smtp: bool = False,
+        intentos_smtp: int = 0,
+        timestamp: datetime | None = None,
+    ) -> ObjectId:
+        document = {
+            "equipo_id": equipo_id,
+            "lectura_id": lectura_id,
+            "usuarios_notificados": list(usuarios_notificados),
+            "timestamp": timestamp or datetime.now(timezone.utc),
+            "tipo_alerta": tipo_alerta,
+            "temperatura_registrada": round(float(temperatura_registrada), 2),
+            "notificado_smtp": bool(notificado_smtp),
+            "intentos_smtp": int(intentos_smtp),
+            "estado": "ACTIVO",
+            "atendido_por": None,
+            "atendido_por_nombre": None,
+            "fecha_atencion": None,
+            "nota_atencion": "",
+        }
+        return self.insert_one(document)
+
+    def get_active_incidents(self, equipo_id: ObjectId) -> list[dict[str, Any]]:
+        return self.find_many(
+            query={"equipo_id": equipo_id, "estado": "ACTIVO"},
+            sort=[("timestamp", DESCENDING)],
+        )
+
+    def find_by_date_range(
+        self,
+        equipo_id: ObjectId,
+        *,
+        start_utc: datetime | None = None,
+        end_utc: datetime | None = None,
+        limit: int = 500,
+    ) -> list[dict[str, Any]]:
+        query: dict[str, Any] = {"equipo_id": equipo_id}
+        if start_utc or end_utc:
+            ts_filter: dict[str, Any] = {}
+            if start_utc:
+                ts_filter["$gte"] = start_utc
+            if end_utc:
+                ts_filter["$lte"] = end_utc
+            query["timestamp"] = ts_filter
+        return self.find_many(query=query, sort=[("timestamp", DESCENDING)], limit=limit)
+
+    def registrar_resultado_smtp(
+        self,
+        incidente_id: str | ObjectId,
+        *,
+        notificado_smtp: bool,
+        intentos_smtp: int,
+    ) -> bool:
+        oid = self.parse_object_id(incidente_id)
+        result = self.collection.update_one(
+            {"_id": oid},
+            {
+                "$set": {
+                    "notificado_smtp": bool(notificado_smtp),
+                    "intentos_smtp": int(intentos_smtp),
+                }
+            },
+        )
+        return result.matched_count > 0
+
+    def marcar_atendido(
+        self,
+        incidente_id: str | ObjectId,
+        *,
+        usuario_id: ObjectId,
+        usuario_nombre: str,
+        nota_atencion: str = "",
+    ) -> bool:
+        """Transición controlada ACTIVO -> ATENDIDO preservando íntegro el evento original."""
+        oid = self.parse_object_id(incidente_id)
+        result = self.collection.update_one(
+            {"_id": oid, "estado": "ACTIVO"},
+            {
+                "$set": {
+                    "estado": "ATENDIDO",
+                    "atendido_por": usuario_id,
+                    "atendido_por_nombre": usuario_nombre.strip(),
+                    "fecha_atencion": datetime.now(timezone.utc),
+                    "nota_atencion": (nota_atencion or "").strip()[:300],
+                }
+            },
+        )
+        return result.matched_count > 0

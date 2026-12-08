@@ -1,0 +1,125 @@
+/* ==========================================================================
+   SensIce — Reglas Responsivas Mobile-First (Smartphone -> Tablet -> Desktop)
+   ========================================================================== */
+
+@media (min-width: 640px) {
+    .container {
+        padding-inline: 1.5rem;
+    }
+
+    .site-header__inner {
+        padding-inline: 1.5rem;
+    }
+
+    .card {
+        padding: 1.5rem;
+    }
+
+    .auth-card {
+        padding: 2.25rem 2rem;
+    }
+
+    .form-grid--2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (min-width: 768px) {
+    .grid-cards--2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .grid-cards--3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .form-grid--3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .form-grid--4 {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    /* En tablet y escritorio las tablas recuperan formato tabular limpio */
+    .data-table thead {
+        display: table-header-group;
+    }
+
+    .data-table tbody {
+        display: table-row-group;
+    }
+
+    .data-table tr {
+        display: table-row;
+        background-color: transparent;
+        border: none;
+        border-bottom: 1px solid var(--border-subtle);
+        border-radius: 0;
+        padding: 0;
+    }
+
+    .data-table tbody tr:hover {
+        background-color: rgba(23, 39, 64, 0.45);
+    }
+
+    .data-table th {
+        padding: 0.75rem 0.85rem;
+        text-align: left;
+        font-size: 0.75rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--text-secondary);
+        border-bottom: 1px solid var(--border-strong);
+    }
+
+    .data-table td {
+        display: table-cell;
+        padding: 0.85rem;
+        border-bottom: none;
+        text-align: left;
+        vertical-align: middle;
+    }
+
+    .data-table td:last-child {
+        padding-top: 0.85rem;
+    }
+
+    .data-table td::before {
+        content: none;
+        display: none;
+    }
+
+    .data-table .cell-right {
+        text-align: right;
+    }
+
+    .data-table .cell-right .btn-group {
+        justify-content: flex-end;
+    }
+
+    .data-table .cell-center {
+        text-align: center;
+    }
+}
+
+@media (min-width: 960px) {
+    .nav-desktop {
+        display: flex;
+    }
+
+    .nav-actions {
+        display: flex;
+    }
+
+    .nav-toggle {
+        display: none;
+    }
+}
+
+@media (min-width: 1024px) {
+    .main-content {
+        padding-block: 1.75rem 3rem;
+    }
+}

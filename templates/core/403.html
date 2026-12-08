@@ -1,0 +1,26 @@
+{% extends "layouts/app_layout.html" %}
+
+{% block title %}Acceso Restringido | SensIce{% endblock %}
+
+{% block app_content %}
+<section class="card card--critical">
+    <div class="card__header">
+        <div>
+            <h1 class="card__title">Acceso Restringido (HTTP 403)</h1>
+            <p class="card__subtitle">
+                Tu cuenta actual ({{ SENSICE_CURRENT_USER.rol }}) no tiene permisos para acceder a este módulo administrativo.
+            </p>
+        </div>
+        <span class="badge badge--critical">RBAC Protegido</span>
+    </div>
+
+    <div class="stack-md">
+        <p class="card__subtitle">
+            Conforme a la matriz de privilegios de {{ SENSICE_CLINIC_NAME }} y OWASP A01, la gestión de cuentas de operadores y la modificación de umbrales térmicos están reservadas exclusivamente para el rol <strong>ADMIN</strong>.
+        </p>
+        <div>
+            <a class="btn btn--primary" href="{% url 'dashboard' %}">Volver al Monitor en Vivo</a>
+        </div>
+    </div>
+</section>
+{% endblock %}

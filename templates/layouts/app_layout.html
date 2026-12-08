@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block body %}
+<div class="page-shell">
+    {% include "partials/_navbar.html" %}
+
+    <main class="main-content">
+        <div class="container stack-lg">
+            {% if messages %}
+            <div class="stack-sm">
+                {% for msg in messages %}
+                <div class="alert-box {% if msg.tags == 'success' %}alert-box--success{% elif msg.tags == 'error' %}alert-box--error{% elif msg.tags == 'warning' %}alert-box--warn{% else %}alert-box--info{% endif %}" role="status">
+                    {{ msg }}
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            {% block app_content %}{% endblock %}
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        SensIce {{ SENSICE_APP_VERSION }} — {{ SENSICE_CLINIC_NAME }} · Monitoreo Continuo 24/7
+    </footer>
+</div>
+
+{% include "partials/_toast_container.html" %}
+{% endblock %}
+
+{% block extra_js %}
+<script type="module" src="{% static 'js/core/ui.js' %}"></script>
+{% block page_js %}{% endblock %}
+{% endblock %}

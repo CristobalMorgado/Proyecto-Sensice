@@ -1,0 +1,57 @@
+/* ==========================================================================
+   SensIce — Design Tokens (Modo Oscuro de Alto Contraste para Turnos Clínicos)
+   Mobile-First, reutilizable y heredable mediante CSS Custom Properties.
+   ========================================================================== */
+
+:root {
+    /* Paleta de fondos profundos */
+    --bg-950: #060b14;
+    --bg-900: #0b1320;
+    --bg-800: #111c2e;
+    --bg-700: #172740;
+    --bg-600: #1f3454;
+
+    /* Acentos SensIce */
+    --ice-500: #00a8e8;
+    --ice-400: #00bbf9;
+    --ice-300: #5cd6ff;
+    --ice-100: #e0fbfc;
+
+    /* Texto y bordes */
+    --text-primary: #f1f5f9;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+    --border-subtle: #1e3a5f;
+    --border-strong: #2c4f7c;
+
+    /* Estados semafóricos (ÓPTIMO / PREVENTIVO / CRÍTICO) */
+    --status-ok: #10b981;
+    --status-ok-bg: rgba(16, 185, 129, 0.14);
+    --status-ok-border: rgba(16, 185, 129, 0.45);
+
+    --status-warn: #f59e0b;
+    --status-warn-bg: rgba(245, 158, 11, 0.14);
+    --status-warn-border: rgba(245, 158, 11, 0.5);
+
+    --status-critical: #ef4444;
+    --status-critical-bg: rgba(239, 68, 68, 0.16);
+    --status-critical-border: rgba(239, 68, 68, 0.55);
+
+    /* Tipografía */
+    --font-sans: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+    /* Espaciado, radios y sombras */
+    --radius-sm: 0.5rem;
+    --radius-md: 0.75rem;
+    --radius-lg: 1rem;
+    --radius-pill: 9999px;
+
+    --shadow-card: 0 12px 30px rgba(0, 0, 0, 0.35);
+    --shadow-glow-ice: 0 0 0 3px rgba(0, 187, 249, 0.25);
+
+    /* Anchos y accesibilidad táctil */
+    --container-max: 1200px;
+    --touch-target: 44px;
+    --transition-fast: 150ms ease;
+}

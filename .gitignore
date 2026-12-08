@@ -1,0 +1,32 @@
+# Entornos virtuales y Python
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Secretos y variables de entorno (OWASP A05 - nunca subir a Git)
+.env
+.env.*
+!.env.example
+
+# Archivos locales Django / estáticos compilados / logs
+db.sqlite3
+db.sqlite3-journal
+staticfiles/
+logs/
+*.log
+
+# Secretos del firmware Arduino (Wi-Fi y API Key)
+firmware/**/config.h
+
+# IDE y sistema operativo
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

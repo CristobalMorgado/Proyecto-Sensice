@@ -1,0 +1,134 @@
+{% extends "layouts/app_layout.html" %}
+{% load static %}
+
+{% block title %}Gestión de Operadores | SensIce{% endblock %}
+
+{% block app_content %}
+<section class="card">
+    <div class="card__header">
+        <div>
+            <h1 class="card__title">Gestión de Cuentas de Operadores (HU01)</h1>
+            <p class="card__subtitle">
+                Crea, edita o activa/desactiva cuentas del personal clínico de {{ SENSICE_CLINIC_NAME }} sin perder el historial sanitario.
+            </p>
+        </div>
+        <span class="badge badge--ice">Exclusivo ADMIN</span>
+    </div>
+
+    <form id="formCreateOperator" class="form-grid form-grid--4" autocomplete="off" novalidate>
+        <div class="form-group">
+            <label class="form-label" for="opNombre">Nombre Completo *</label>
+            <input type="text" id="opNombre" name="operator_full_name" placeholder="Ej: Dra. Camila Soto" minlength="2" maxlength="120" autocomplete="off" required class="form-input">
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="opEmail">Correo Electrónico (Alertas) *</label>
+            <input type="email" id="opEmail" name="operator_alert_email" placeholder="operador@veterinariapulso.cl" maxlength="254" autocomplete="off" required class="form-input">
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="opPassword">Contraseña Inicial *</label>
+            <div class="password-field">
+                <input type="password" id="opPassword" name="operator_new_secret" placeholder="Mín. 8 chars (letras + números)" minlength="8" maxlength="128" autocomplete="new-password" required class="form-input">
+                <button type="button" class="password-toggle" data-toggle-password="opPassword" aria-label="Mostrar contraseña inicial">
+                    <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                        <circle cx="12" cy="12" r="3"></circle>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <span class="form-label">&nbsp;</span>
+            <button type="submit" id="btnCreateOperator" class="btn btn--primary btn--full">Crear Operador</button>
+        </div>
+    </form>
+
+    <div id="createOperatorError" class="alert-box alert-box--error is-hidden" role="alert"></div>
+</section>
+
+<section class="card" data-current-user-id="{{ SENSICE_CURRENT_USER.id }}" id="operatorsSection">
+    <div class="card__header">
+        <div>
+            <h2 class="card__title">Cuentas Registradas</h2>
+            <p class="card__subtitle">Todos los usuarios activos reciben alertas críticas de temperatura y corte eléctrico.</p>
+        </div>
+        <div class="btn-group">
+            <button type="button" id="btnFilterActive" class="btn btn--primary btn--sm" aria-pressed="true">
+                Mostrar activos
+            </button>
+            <button type="button" id="btnFilterAll" class="btn btn--secondary btn--sm" aria-pressed="false">
+                Mostrar todas las cuentas
+            </button>
+            <span id="operatorsCountBadge" class="badge badge--ice">Cargando...</span>
+        </div>
+    </div>
+
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Nombre</th>
+                <th>Correo (Alertas)</th>
+                <th class="cell-center">Rol</th>
+                <th class="cell-center">Estado</th>
+                <th class="cell-right">Acciones</th>
+            </tr>
+        </thead>
+        <tbody id="operatorsTableBody">
+            <tr>
+                <td colspan="5" class="table-empty">Cargando cuentas desde MongoDB Atlas...</td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+
+<!-- Modal accesible para editar cuenta / restablecer contraseña (CU01) -->
+<div id="editOperatorModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="editOperatorTitle">
+    <div class="modal-dialog">
+        <div class="modal-dialog__header">
+            <h3 id="editOperatorTitle" class="modal-dialog__title">Editar Cuenta</h3>
+            <button type="button" class="btn btn--ghost btn--sm" data-modal-close>Cerrar</button>
+        </div>
+
+        <form id="formEditOperator" class="stack-md" autocomplete="off" novalidate>
+            <input type="hidden" id="editOpId">
+
+            <div class="form-group">
+                <label class="form-label" for="editOpNombre">Nombre Completo *</label>
+                <input type="text" id="editOpNombre" name="edit_operator_name" minlength="2" maxlength="120" autocomplete="off" required class="form-input">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="editOpEmail">Correo Electrónico (Alertas) *</label>
+                <input type="email" id="editOpEmail" name="edit_operator_email" maxlength="254" autocomplete="off" required class="form-input">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label" for="editOpPassword">Nueva Contraseña (opcional)</label>
+                <div class="password-field">
+                    <input type="password" id="editOpPassword" name="edit_operator_new_secret" placeholder="Dejar vacío para mantener la actual" minlength="8" maxlength="128" autocomplete="new-password" class="form-input">
+                    <button type="button" class="password-toggle" data-toggle-password="editOpPassword" aria-label="Mostrar nueva contraseña">
+                        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                            <circle cx="12" cy="12" r="3"></circle>
+                        </svg>
+                    </button>
+                </div>
+                <p class="form-hint">Al cambiar la contraseña se cierran automáticamente sesiones previas de esta cuenta.</p>
+            </div>
+
+            <div id="editOperatorError" class="alert-box alert-box--error is-hidden" role="alert"></div>
+
+            <div class="modal-dialog__actions">
+                <button type="button" class="btn btn--secondary" data-modal-close>Cancelar</button>
+                <button type="submit" id="btnSaveOperator" class="btn btn--primary">Guardar Cambios</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block page_js %}
+<script type="module" src="{% static 'js/pages/operadores.js' %}"></script>
+{% endblock %}

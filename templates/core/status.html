@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ page_title }} | {{ SENSICE_CLINIC_NAME }}{% endblock %}
+
+{% block body %}
+<div class="page-shell">
+    <header class="site-header">
+        <div class="site-header__inner">
+            <a class="brand" href="{% url 'system_status' %}">
+                <svg class="brand__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="12" y1="2" x2="12" y2="22"></line>
+                    <line x1="2" y1="12" x2="22" y2="12"></line>
+                    <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+                    <line x1="19.07" y1="4.93" x2="4.93" y2="19.07"></line>
+                </svg>
+                <span>Sens<span class="brand__accent">Ice</span></span>
+            </a>
+            <span class="badge badge--ice">{{ SENSICE_CLINIC_NAME }}</span>
+        </div>
+    </header>
+
+    <main class="main-content">
+        <div class="container stack-lg">
+            <section class="card card--ok">
+                <div class="card__header">
+                    <div>
+                        <h1 class="card__title">Paso 1 Completado — Base Arquitectónica y Seguridad</h1>
+                        <p class="card__subtitle">
+                            Plataforma modular Django + DRF + PyMongo lista para construir los módulos clínicos.
+                        </p>
+                    </div>
+                    <span class="badge badge--ok">Servidor Operativo</span>
+                </div>
+
+                <div class="meta-row">
+                    <span>Equipo piloto: <strong>{{ SENSICE_EQUIPMENT_CODE }}</strong></span>
+                    <span>Base de datos objetivo: <strong>{{ mongo_status.database }}</strong></span>
+                    <span>Hora oficial servidor: <strong>{{ server_time_utc }}</strong></span>
+                    <span>Modo: <strong>{% if debug_mode %}Desarrollo Local{% else %}Producción{% endif %}</strong></span>
+                </div>
+            </section>
+
+            <section class="grid-cards grid-cards--2">
+                <article class="card">
+                    <div class="card__header">
+                        <h2 class="card__title">Controles OWASP &amp; Arquitectura</h2>
+                        <span class="badge badge--ice">Seguridad Activa</span>
+                    </div>
+                    <ul class="check-list">
+                        {% for item in security_checks %}
+                        <li class="check-list__item">
+                            <span>{{ item.label }}</span>
+                            {% if item.ok %}
+                                <span class="badge badge--ok">Activo</span>
+                            {% else %}
+                                <span class="badge badge--warn">Pendiente</span>
+                            {% endif %}
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </article>
+
+                <article class="card {% if mongo_status.connected %}card--ok{% else %}card--warn{% endif %}">
+                    <div class="card__header">
+                        <h2 class="card__title">Estado MongoDB Atlas</h2>
+                        {% if mongo_status.connected %}
+                            <span class="badge badge--ok">Conectado ({{ mongo_status.latency_ms }} ms)</span>
+                        {% else %}
+                            <span class="badge badge--warn">Paso 2 Pendiente</span>
+                        {% endif %}
+                    </div>
+                    <div class="stack-md">
+                        <p class="card__subtitle">{{ mongo_status.message }}</p>
+                        <div class="meta-row">
+                            <span>Base de datos: <strong>{{ mongo_status.database }}</strong></span>
+                            <span>Colecciones detectadas: <strong>{{ mongo_status.collections|length }}</strong></span>
+                        </div>
+                        <div>
+                            <a class="btn btn--secondary" href="{% url 'api_health' %}">
+                                Probar endpoint JSON /api/v1/health/
+                            </a>
+                        </div>
+                    </div>
+                </article>
+            </section>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        SensIce {{ SENSICE_APP_VERSION }} — {{ SENSICE_CLINIC_NAME }} (Proyecto Integrado TIHV43)
+    </footer>
+</div>
+{% endblock %}
