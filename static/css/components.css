@@ -198,13 +198,6 @@
     color: var(--text-secondary);
 }
 
-.form-label-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-}
-
 .form-hint {
     font-size: 0.78rem;
     color: var(--text-muted);
@@ -454,13 +447,6 @@ form + .alert-box {
 .row--warn {
     background-color: rgba(245, 158, 11, 0.13) !important;
     border-color: var(--status-warn-border);
-}
-
-.sha-pill {
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    color: var(--ice-300);
-    word-break: break-all;
 }
 
 /* --- Modales Accesibles --- */

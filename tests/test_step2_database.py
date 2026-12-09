@@ -15,7 +15,6 @@ from core.db.schema import (
     COLLECTION_INDEXES,
     COLLECTION_SCHEMAS,
     OFFICIAL_COLLECTIONS,
-    get_collections_summary,
 )
 from core.exceptions import ImmutabilityViolationError
 from core.management.commands.seed_sensice import seed_database
@@ -74,11 +73,11 @@ class Step2DatabaseAndRepositoriesTests(SimpleTestCase):
         self.assertEqual(second_run["sample_insumos_created"], 0)
         self.assertEqual(second_run["sample_lecturas_created"], 0)
 
-        summary = get_collections_summary(self.db)
-        self.assertEqual(len(summary), 5)
-        for item in summary:
-            self.assertTrue(item["exists"])
-            self.assertGreaterEqual(item["indexes"], 2)
+        existing_cols = set(self.db.list_collection_names())
+        self.assertEqual(len(OFFICIAL_COLLECTIONS), 5)
+        for col_name in OFFICIAL_COLLECTIONS:
+            self.assertIn(col_name, existing_cols)
+            self.assertGreaterEqual(len(list(self.db[col_name].list_indexes())), 2)
 
     def test_lecturas_repository_is_strictly_append_only(self) -> None:
         seed_database(self.db)

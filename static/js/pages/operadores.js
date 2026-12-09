@@ -4,7 +4,7 @@
  */
 
 import { apiClient, ApiError } from "../core/apiClient.js";
-import { clearElement, createEl } from "../core/dom.js";
+import { clearElement, createEl, hideAlertBox, showAlertBox } from "../core/dom.js";
 import { ModalController, showToast } from "../core/ui.js";
 
 class OperatorsPageController {
@@ -58,15 +58,11 @@ class OperatorsPageController {
     }
 
     showError(box, message) {
-        if (!box) return;
-        box.textContent = message;
-        box.classList.remove("is-hidden");
+        showAlertBox(box, message);
     }
 
     hideError(box) {
-        if (!box) return;
-        box.textContent = "";
-        box.classList.add("is-hidden");
+        hideAlertBox(box);
     }
 
     async loadOperators() {

@@ -29,7 +29,6 @@ from core.security.rate_limit import LoginRateLimiter, login_rate_limiter
 from core.security.validators import validate_email_format, validate_password_strength
 
 security_logger = logging.getLogger("sensice.security")
-app_logger = logging.getLogger("sensice.app")
 
 # Hash ficticio para equiparar tiempo de cómputo cuando el correo no existe (anti timing attack)
 _DUMMY_PASSWORD_HASH = hash_password("SensIceTimingDefense#2026")
@@ -182,7 +181,7 @@ class PasswordResetService:
 
         if not user_doc or not user_doc.get("activo", False):
             security_logger.info("Solicitud de recuperación ignorada para correo no activo/inexistente.")
-            return {"dispatched": False, "dev_reset_url": None}
+            return {"dispatched": False}
 
         token = self.generate_token(user_doc)
         reset_url = f"{base_url.rstrip('/')}/recuperar-clave/{token}/"
@@ -210,12 +209,7 @@ class PasswordResetService:
             html_body=html_body,
         )
 
-        dev_url = None
-        if not sent and settings.DEBUG:
-            dev_url = reset_url
-            app_logger.info("[MODO DEV] Enlace de recuperación generado para %s: %s", clean_email, reset_url)
-
-        return {"dispatched": sent, "dev_reset_url": dev_url}
+        return {"dispatched": sent}
 
     def confirm_reset(self, *, token: str, new_password: str, confirm_password: str) -> None:
         user_doc = self.verify_token(token)

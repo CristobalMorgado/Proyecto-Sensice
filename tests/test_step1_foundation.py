@@ -28,7 +28,7 @@ class Step1FoundationTests(SimpleTestCase):
     def setUp(self) -> None:
         self.client = Client()
 
-    def test_public_login_has_security_headers_and_status_requires_admin(self) -> None:
+    def test_public_login_has_security_headers_and_deprecated_status_route_removed(self) -> None:
         response = self.client.get("/login/")
         self.assertEqual(response.status_code, 200)
         self.assertIn("Content-Security-Policy", response)
@@ -37,10 +37,9 @@ class Step1FoundationTests(SimpleTestCase):
         self.assertEqual(response["X-Content-Type-Options"], "nosniff")
         self.assertContains(response, "SensIce")
 
-        # /sistema/ debe estar protegido contra acceso anónimo (OWASP A01/A05)
+        # La vista temporal de diagnóstico (/sistema/) fue retirada para producción (OWASP A05)
         status_resp = self.client.get("/sistema/")
-        self.assertEqual(status_resp.status_code, 302)
-        self.assertIn("/login/", status_resp["Location"])
+        self.assertEqual(status_resp.status_code, 404)
 
     def test_health_api_returns_json_with_no_store_cache(self) -> None:
         response = self.client.get("/api/v1/health/")

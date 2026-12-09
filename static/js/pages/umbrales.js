@@ -4,7 +4,7 @@
  */
 
 import { apiClient, ApiError } from "../core/apiClient.js";
-import { formatChileDateTime } from "../core/dom.js";
+import { formatChileDateTime, hideAlertBox, showAlertBox } from "../core/dom.js";
 import { showToast } from "../core/ui.js";
 
 class ThresholdsPageController {
@@ -40,13 +40,11 @@ class ThresholdsPageController {
     }
 
     showError(message) {
-        this.errorBox.textContent = message;
-        this.errorBox.classList.remove("is-hidden");
+        showAlertBox(this.errorBox, message);
     }
 
     hideError() {
-        this.errorBox.textContent = "";
-        this.errorBox.classList.add("is-hidden");
+        hideAlertBox(this.errorBox);
     }
 
     renderAudit(equipo) {

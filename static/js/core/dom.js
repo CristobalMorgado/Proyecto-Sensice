@@ -68,3 +68,15 @@ export function formatCLP(amount) {
         maximumFractionDigits: 0,
     }).format(numeric);
 }
+
+export function showAlertBox(element, message) {
+    if (!element) return;
+    element.textContent = String(message || "");
+    element.classList.remove("is-hidden");
+}
+
+export function hideAlertBox(element) {
+    if (!element) return;
+    element.textContent = "";
+    element.classList.add("is-hidden");
+}

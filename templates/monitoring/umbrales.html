@@ -12,7 +12,7 @@
     <article class="card">
         <div class="card__header">
             <div>
-                <h1 class="card__title">Configuración de Umbrales Térmicos (HU04)</h1>
+                <h1 class="card__title">Configuración de Umbrales Térmicos</h1>
                 <p class="card__subtitle">
                     Define los límites mínimo y máximo aceptables para <strong>{{ SENSICE_EQUIPMENT_CODE }}</strong>. Los cambios se aplican de inmediato al motor de alertas.
                 </p>
@@ -61,8 +61,8 @@
     <article class="card">
         <div class="card__header">
             <div>
-                <h2 class="card__title">Auditoría de Configuración (OWASP A09)</h2>
-                <p class="card__subtitle">Trazabilidad oficial del último cambio aplicado al equipo piloto.</p>
+                <h2 class="card__title">Historial de Configuración</h2>
+                <p class="card__subtitle">Registro del último cambio aplicado al equipo monitoreado.</p>
             </div>
             <span id="thresholdEquipStatus" class="badge badge--ok">Cargando...</span>
         </div>
@@ -90,5 +90,5 @@
 {% endblock %}
 
 {% block page_js %}
-<script type="module" src="{% static 'js/pages/umbrales.js' %}"></script>
+<script type="module" src="{% static 'js/pages/umbrales.js' %}?v=5"></script>
 {% endblock %}

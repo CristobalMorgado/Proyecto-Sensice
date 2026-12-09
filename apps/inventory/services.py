@@ -8,19 +8,17 @@ from __future__ import annotations
 import logging
 from datetime import date, datetime, timezone
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from bson import ObjectId
-from django.conf import settings
 
 from apps.inventory.repositories import InsumoRepository
 from apps.monitoring.repositories import EquipoRepository
 from core.exceptions import DomainValidationError, ResourceNotFoundError
 from core.security.validators import validate_temperature_range
+from core.time_utils import CHILE_TZ
 
 security_logger = logging.getLogger("sensice.security")
 
-CHILE_TZ = ZoneInfo("America/Santiago")
 EXPIRY_WARNING_DAYS = 30
 LOW_STOCK_THRESHOLD = 5
 
@@ -91,22 +89,13 @@ class InventoryService:
         self.insumo_repo = insumo_repo or InsumoRepository()
         self.equipo_repo = equipo_repo or EquipoRepository()
 
-    def _get_default_equipment(self, codigo_equipo: str | None = None) -> dict[str, Any]:
-        code = codigo_equipo or settings.SENSICE["DEFAULT_EQUIPMENT_CODE"]
-        equipo = self.equipo_repo.find_by_code(code)
-        if not equipo:
-            raise ResourceNotFoundError(
-                f"El equipo '{code}' no está inicializado. Ejecuta seed_sensice."
-            )
-        return equipo
-
     def list_inventory(
         self,
         *,
         include_inactive: bool = False,
         codigo_equipo: str | None = None,
     ) -> dict[str, Any]:
-        equipo = self._get_default_equipment(codigo_equipo)
+        equipo = self.equipo_repo.get_required_by_code(codigo_equipo)
         equipo_id = equipo["_id"]
         eq_min = float(equipo.get("temp_min", 2.0))
         eq_max = float(equipo.get("temp_max", 8.0))
@@ -163,7 +152,7 @@ class InventoryService:
         if fecha_vencimiento < today:
             raise DomainValidationError("No se puede registrar un insumo con fecha expirada.")
 
-        equipo = self._get_default_equipment(codigo_equipo)
+        equipo = self.equipo_repo.get_required_by_code(codigo_equipo)
         new_id = self.insumo_repo.create_insumo(
             equipo_id=equipo["_id"],
             usuario_id=ObjectId(actor_user["id"]),
@@ -214,7 +203,7 @@ class InventoryService:
         if not target.get("activo", True):
             raise DomainValidationError("No se puede editar un insumo que ya fue dado de baja.")
 
-        equipo = self._get_default_equipment(codigo_equipo)
+        equipo = self.equipo_repo.get_required_by_code(codigo_equipo)
         self.insumo_repo.update_insumo(
             target["_id"],
             nombre=nombre,
@@ -253,7 +242,7 @@ class InventoryService:
         if not target.get("activo", True):
             raise DomainValidationError("Este insumo ya fue dado de baja anteriormente.")
 
-        equipo = self._get_default_equipment(codigo_equipo)
+        equipo = self.equipo_repo.get_required_by_code(codigo_equipo)
         self.insumo_repo.dar_de_baja(target["_id"])
         updated = self.insumo_repo.find_by_id(target["_id"])
         security_logger.info(

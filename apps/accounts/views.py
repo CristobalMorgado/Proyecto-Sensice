@@ -95,16 +95,14 @@ def password_reset_request_view(request: HttpRequest) -> HttpResponse:
 
     submitted = False
     error_message: str | None = None
-    dev_reset_url: str | None = None
 
     if request.method == "POST":
         email = (request.POST.get("email") or "").strip()
         service = PasswordResetService()
         try:
             base_url = f"{request.scheme}://{request.get_host()}"
-            result = service.request_reset(email=email, base_url=base_url)
+            service.request_reset(email=email, base_url=base_url)
             submitted = True
-            dev_reset_url = result.get("dev_reset_url")
         except DomainValidationError as exc:
             error_message = exc.message
 
@@ -115,7 +113,6 @@ def password_reset_request_view(request: HttpRequest) -> HttpResponse:
             "page_title": "Recuperar Contraseña — SensIce",
             "submitted": submitted,
             "error_message": error_message,
-            "dev_reset_url": dev_reset_url,
         },
     )
 

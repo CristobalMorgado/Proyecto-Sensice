@@ -8,7 +8,7 @@
 {% endblock %}
 
 {% block app_content %}
-<!-- RESUMEN KPI DEL PERÍODO CONSULTADO (HU07) -->
+<!-- RESUMEN KPI DEL PERÍODO CONSULTADO -->
 <section class="kpi-strip" aria-label="Resumen del historial filtrado">
     <article class="kpi-tile kpi-tile--ice">
         <span class="kpi-tile__label">Registros en Período</span>
@@ -28,11 +28,11 @@
     </article>
 </section>
 
-<!-- CABECERA, FILTROS POR FECHA / HORA / EVENTO Y EXPORTACIÓN CSV / PDF (HU07) -->
+<!-- CABECERA, FILTROS POR FECHA / HORA / EVENTO Y EXPORTACIÓN CSV / PDF -->
 <section class="card" id="auditSection">
     <div class="card__header">
         <div>
-            <h1 class="card__title">Bitácora Histórica y Reportes (HU07)</h1>
+            <h1 class="card__title">Bitácora Histórica y Reportes</h1>
             <p class="card__subtitle">
                 Registro histórico de solo lectura (sin edición ni borrado). Filtra por fechas, franja horaria o tipo de evento y descarga en CSV o PDF.
             </p>
@@ -111,7 +111,7 @@
             </thead>
             <tbody id="auditTableBody">
                 <tr>
-                    <td colspan="6" class="table-empty">Cargando bitácora histórica desde MongoDB Atlas...</td>
+                    <td colspan="6" class="table-empty">Cargando bitácora histórica...</td>
                 </tr>
             </tbody>
         </table>
@@ -120,5 +120,5 @@
 {% endblock %}
 
 {% block page_js %}
-<script type="module" src="{% static 'js/pages/bitacora.js' %}"></script>
+<script type="module" src="{% static 'js/pages/bitacora.js' %}?v=5"></script>
 {% endblock %}

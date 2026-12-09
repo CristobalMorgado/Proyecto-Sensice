@@ -49,4 +49,4 @@ services:
       - key: SENSICE_DEFAULT_EQUIPMENT_NAME
         value: "Refrigerador Principal de Vacunas"
       - key: SENSICE_DEFAULT_EQUIPMENT_LOCATION
-        value: "Área de Refrigeración Clínica (Piloto)"
+        value: "Área de Refrigeración Clínica"

@@ -4,7 +4,7 @@
  */
 
 import { apiClient, ApiError } from "../core/apiClient.js";
-import { clearElement, createEl, formatCLP } from "../core/dom.js";
+import { clearElement, createEl, formatCLP, hideAlertBox, showAlertBox } from "../core/dom.js";
 import { showToast } from "../core/ui.js";
 
 function formatIsoDateCL(isoDate) {
@@ -75,13 +75,11 @@ class InventoryPageController {
     }
 
     showError(message) {
-        this.errorBox.textContent = message;
-        this.errorBox.classList.remove("is-hidden");
+        showAlertBox(this.errorBox, message);
     }
 
     hideError() {
-        this.errorBox.textContent = "";
-        this.errorBox.classList.add("is-hidden");
+        hideAlertBox(this.errorBox);
     }
 
     async loadInventory() {
@@ -253,7 +251,7 @@ class InventoryPageController {
         this.editIdInput.value = "";
         document.getElementById("invTempMin").value = "2.0";
         document.getElementById("invTempMax").value = "8.0";
-        this.formTitle.textContent = "Inventario de Medicamentos y Vacunas (HU03)";
+        this.formTitle.textContent = "Inventario de Medicamentos y Vacunas";
         this.saveBtn.textContent = "Registrar Medicamento";
         this.cancelEditBtn.classList.add("is-hidden");
     }

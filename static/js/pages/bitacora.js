@@ -5,7 +5,7 @@
  */
 
 import { apiClient, ApiError } from "../core/apiClient.js";
-import { clearElement, createEl } from "../core/dom.js";
+import { clearElement, createEl, hideAlertBox, showAlertBox } from "../core/dom.js";
 import { showToast } from "../core/ui.js";
 
 class AuditLogPageController {
@@ -63,13 +63,11 @@ class AuditLogPageController {
     }
 
     showError(message) {
-        this.errorBox.textContent = message;
-        this.errorBox.classList.remove("is-hidden");
+        showAlertBox(this.errorBox, message);
     }
 
     hideError() {
-        this.errorBox.textContent = "";
-        this.errorBox.classList.add("is-hidden");
+        hideAlertBox(this.errorBox);
     }
 
     buildQueryParams() {

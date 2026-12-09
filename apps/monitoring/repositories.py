@@ -9,10 +9,11 @@ from datetime import datetime, timezone
 from typing import Any
 
 from bson import ObjectId
+from django.conf import settings
 from pymongo import DESCENDING
 
 from core.db.base_repository import AppendOnlyRepository, BaseRepository
-from core.exceptions import ImmutabilityViolationError
+from core.exceptions import ImmutabilityViolationError, ResourceNotFoundError
 
 
 class EquipoRepository(BaseRepository):
@@ -22,6 +23,16 @@ class EquipoRepository(BaseRepository):
 
     def find_by_code(self, codigo_equipo: str) -> dict[str, Any] | None:
         return self.find_one({"codigo_equipo": (codigo_equipo or "").strip()})
+
+    def get_required_by_code(self, codigo_equipo: str | None = None) -> dict[str, Any]:
+        """Obtiene el equipo solicitado (o el equipo por defecto) garantizando su existencia."""
+        code = (codigo_equipo or settings.SENSICE["DEFAULT_EQUIPMENT_CODE"]).strip()
+        equipo = self.find_by_code(code)
+        if not equipo:
+            raise ResourceNotFoundError(
+                f"El equipo '{code}' no está inicializado. Ejecuta seed_sensice."
+            )
+        return equipo
 
     def find_by_api_key_hash(self, api_key_hash: str) -> dict[str, Any] | None:
         return self.find_one({"api_key_hash": (api_key_hash or "").strip()})

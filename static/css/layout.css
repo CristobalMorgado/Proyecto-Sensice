@@ -62,13 +62,6 @@
     margin: 0 auto 0.5rem;
 }
 
-.auth-brand__title {
-    font-size: 1.85rem;
-    font-weight: 800;
-    letter-spacing: 0.03em;
-    margin: 0;
-}
-
 .auth-brand__subtitle {
     margin: 0.35rem 0 0;
     font-size: 0.875rem;
@@ -120,13 +113,6 @@
 
 .brand:hover {
     color: var(--text-primary);
-}
-
-.brand__icon {
-    width: 26px;
-    height: 26px;
-    color: var(--ice-400);
-    flex-shrink: 0;
 }
 
 .brand__logo-img {

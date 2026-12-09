@@ -217,23 +217,3 @@ def ensure_schema_and_indexes(database: Database) -> dict[str, dict[str, Any]]:
         }
 
     return report
-
-
-def get_collections_summary(database: Database) -> list[dict[str, Any]]:
-    """Retorna el estado y conteo de documentos de las 5 colecciones oficiales."""
-    existing = set(database.list_collection_names())
-    summary: list[dict[str, Any]] = []
-    for name in OFFICIAL_COLLECTIONS:
-        is_present = name in existing
-        doc_count = database[name].count_documents({}) if is_present else 0
-        index_count = len(list(database[name].list_indexes())) if is_present else 0
-        summary.append(
-            {
-                "name": name,
-                "exists": is_present,
-                "documents": doc_count,
-                "indexes": index_count,
-                "append_only": name == "lecturas_termicas",
-            }
-        )
-    return summary

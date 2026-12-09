@@ -2,7 +2,7 @@
 Comando idempotente para inicializar MongoDB Atlas (sensice_db):
 - Crea las 5 colecciones oficiales con validadores $jsonSchema e índices.
 - Crea el usuario ADMIN inicial (contraseña hasheada con Argon2id).
-- Registra el equipo piloto VET_COOLER_01 con API Key de 256 bits (almacena solo SHA-256).
+- Registra el equipo principal VET_COOLER_01 con API Key de 256 bits (almacena solo SHA-256).
 - Opcionalmente (--with-sample-data) inserta insumos y lecturas normales de ejemplo.
 
 Uso:
@@ -191,7 +191,7 @@ def seed_database(
 class Command(BaseCommand):
     help = (
         "Inicializa las 5 colecciones e índices en MongoDB Atlas (sensice_db), "
-        "el usuario ADMIN y el equipo piloto VET_COOLER_01."
+        "el usuario ADMIN y el equipo principal VET_COOLER_01."
     )
 
     def add_arguments(self, parser) -> None:
@@ -203,7 +203,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "--rotate-api-key",
             action="store_true",
-            help="Genera una nueva API Key para el equipo piloto y actualiza su hash SHA-256 en BD.",
+            help="Genera una nueva API Key para el equipo principal y actualiza su hash SHA-256 en BD.",
         )
 
     def handle(self, *args, **options) -> None:
@@ -245,10 +245,10 @@ class Command(BaseCommand):
 
         if result["equipment_created"]:
             self.stdout.write(
-                self.style.SUCCESS(f"Equipo piloto registrado: {result['equipment_code']}")
+                self.style.SUCCESS(f"Equipo principal registrado: {result['equipment_code']}")
             )
         else:
-            self.stdout.write(f"Equipo piloto verificado: {result['equipment_code']}")
+            self.stdout.write(f"Equipo principal verificado: {result['equipment_code']}")
 
         if result["generated_api_key"]:
             self.stdout.write(

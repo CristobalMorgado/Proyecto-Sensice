@@ -7,7 +7,7 @@
 <section class="card">
     <div class="card__header">
         <div>
-            <h1 class="card__title">Gestión de Cuentas de Operadores (HU01)</h1>
+            <h1 class="card__title">Gestión de Cuentas de Operadores</h1>
             <p class="card__subtitle">
                 Crea, edita o activa/desactiva cuentas del personal clínico de {{ SENSICE_CLINIC_NAME }} sin perder el historial sanitario.
             </p>
@@ -77,13 +77,13 @@
         </thead>
         <tbody id="operatorsTableBody">
             <tr>
-                <td colspan="5" class="table-empty">Cargando cuentas desde MongoDB Atlas...</td>
+                <td colspan="5" class="table-empty">Cargando cuentas...</td>
             </tr>
         </tbody>
     </table>
 </section>
 
-<!-- Modal accesible para editar cuenta / restablecer contraseña (CU01) -->
+<!-- Modal accesible para editar cuenta o restablecer contraseña -->
 <div id="editOperatorModal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-labelledby="editOperatorTitle">
     <div class="modal-dialog">
         <div class="modal-dialog__header">
@@ -130,5 +130,5 @@
 {% endblock %}
 
 {% block page_js %}
-<script type="module" src="{% static 'js/pages/operadores.js' %}"></script>
+<script type="module" src="{% static 'js/pages/operadores.js' %}?v=5"></script>
 {% endblock %}

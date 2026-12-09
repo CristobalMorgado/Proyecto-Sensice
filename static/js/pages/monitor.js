@@ -8,7 +8,7 @@
  */
 
 import { apiClient, ApiError } from "../core/apiClient.js";
-import { clearElement, createEl, formatChileDateTime } from "../core/dom.js";
+import { clearElement, createEl, formatChileDateTime, hideAlertBox, showAlertBox } from "../core/dom.js";
 import { ModalController, showToast } from "../core/ui.js";
 
 const POLL_INTERVAL_MS = 5000;
@@ -298,7 +298,7 @@ class LiveMonitorController {
             this.currentTempDisplay.textContent = "-- °C";
             this.lastTimestamp.textContent = "Sin lecturas aún";
             this.powerStatusDisplay.className = "power-indicator power-indicator--ok";
-            this.powerStatusDisplay.textContent = "Esperando señal Arduino";
+            this.powerStatusDisplay.textContent = "Esperando señal del sensor";
         }
 
         this.kpiMinTemp.textContent = stats.min_temp !== null ? `${stats.min_temp.toFixed(1)} °C` : "-- °C";
@@ -416,8 +416,8 @@ class LiveMonitorController {
                 this.buildEmergencyBanner(
                     latestPowerCut,
                     "power",
-                    "¡CORTE DE SUMINISTRO ELÉCTRICO 220V DETECTADO! (HU05)",
-                    `Arduino operando con batería Li-ion de respaldo desde ${formatChileDateTime(latestPowerCut.timestamp)}. Correo de emergencia ${latestPowerCut.notificado_smtp ? "enviado" : "en proceso"}.`
+                    "¡CORTE DE SUMINISTRO ELÉCTRICO 220V DETECTADO!",
+                    `Sensor operando con batería de respaldo desde ${formatChileDateTime(latestPowerCut.timestamp)}. Correo de emergencia ${latestPowerCut.notificado_smtp ? "enviado" : "en proceso"}.`
                 )
             );
         }
@@ -427,7 +427,7 @@ class LiveMonitorController {
                 this.buildEmergencyBanner(
                     latestTempCrit,
                     "thermal",
-                    `¡ALERTA DE RUPTURA DE CADENA DE FRÍO (${Number(latestTempCrit.temperatura_registrada).toFixed(1)} °C)! (HU06)`,
+                    `¡ALERTA DE RUPTURA DE CADENA DE FRÍO (${Number(latestTempCrit.temperatura_registrada).toFixed(1)} °C)!`,
                     `Confirmada tras 2 lecturas consecutivas fuera de umbral (${formatChileDateTime(latestTempCrit.timestamp)}). Notificación por correo ${latestTempCrit.notificado_smtp ? "despachada" : "en proceso"}.`
                 )
             );
@@ -463,7 +463,7 @@ class LiveMonitorController {
                         createEl("span", { text: `Hora: ${formatChileDateTime(inc.timestamp)}` }),
                         createEl("span", { text: `Temp: ${Number(inc.temperatura_registrada).toFixed(1)} °C` }),
                         createEl("span", {
-                            text: inc.notificado_smtp ? "Correo SMTP: Enviado" : "Correo SMTP: Pendiente/Error",
+                            text: inc.notificado_smtp ? "Correo de alerta: Enviado" : "Correo de alerta: Pendiente",
                         })
                     )
                 ),
@@ -499,8 +499,7 @@ class LiveMonitorController {
     }
 
     openAttendModal(incident) {
-        this.attendError.textContent = "";
-        this.attendError.classList.add("is-hidden");
+        hideAlertBox(this.attendError);
         document.getElementById("attendIncidentId").value = incident.id;
         document.getElementById("attendNote").value = "";
         const label =
@@ -514,7 +513,7 @@ class LiveMonitorController {
 
     async handleAttendSubmit(event) {
         event.preventDefault();
-        this.attendError.classList.add("is-hidden");
+        hideAlertBox(this.attendError);
 
         const id = document.getElementById("attendIncidentId").value;
         const nota = document.getElementById("attendNote").value.trim();
@@ -528,9 +527,10 @@ class LiveMonitorController {
             showToast("Incidente confirmado como ATENDIDO.", "success");
             await this.fetchLiveSnapshot();
         } catch (err) {
-            this.attendError.textContent =
-                err instanceof ApiError ? err.message : "No se pudo confirmar la atención.";
-            this.attendError.classList.remove("is-hidden");
+            showAlertBox(
+                this.attendError,
+                err instanceof ApiError ? err.message : "No se pudo confirmar la atención."
+            );
         } finally {
             this.btnConfirmAttend.disabled = false;
         }

@@ -8,10 +8,10 @@
 {% endblock %}
 
 {% block app_content %}
-<!-- BANNERS DE EMERGENCIA EN VIVO (HU05 Corte 220V / HU06 Ruptura de Cadena de Frío) -->
+<!-- BANNERS DE EMERGENCIA EN VIVO -->
 <section id="emergencyContainer" class="emergency-stack is-hidden" aria-live="assertive"></section>
 
-<!-- TARJETA PRINCIPAL DEL EQUIPO MONITOREADO (HU02) -->
+<!-- TARJETA PRINCIPAL DEL EQUIPO MONITOREADO -->
 <section id="monitorHeroCard" class="card monitor-hero card--ok" data-user-role="{{ SENSICE_CURRENT_USER.rol }}">
     <div class="monitor-hero__grid">
         <div class="monitor-hero__identity">
@@ -70,7 +70,7 @@
     </article>
 </section>
 
-<!-- GRÁFICO LINEAL EN TIEMPO REAL CON CHART.JS (HU02 / WF02) -->
+<!-- GRÁFICO LINEAL EN TIEMPO REAL -->
 <section class="card">
     <div class="chart-toolbar">
         <div>
@@ -133,7 +133,7 @@
     </div>
 </section>
 
-<!-- PANEL DE INCIDENTES ACTIVOS PENDIENTES DE CONFIRMACIÓN (BPMN-01 / DC01) -->
+<!-- PANEL DE INCIDENTES ACTIVOS PENDIENTES DE CONFIRMACIÓN -->
 <section id="activeIncidentsSection" class="card card--critical is-hidden">
     <div class="card__header">
         <div>
@@ -180,6 +180,6 @@
 {% endblock %}
 
 {% block page_js %}
-<script src="{% static 'vendor/chart.umd.min.js' %}"></script>
-<script type="module" src="{% static 'js/pages/monitor.js' %}"></script>
+<script src="{% static 'vendor/chart.umd.min.js' %}?v=5"></script>
+<script type="module" src="{% static 'js/pages/monitor.js' %}?v=5"></script>
 {% endblock %}

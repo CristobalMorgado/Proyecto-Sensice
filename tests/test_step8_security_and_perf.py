@@ -88,7 +88,7 @@ class Step8SecurityAndPerformanceTests(SimpleTestCase):
     def test_owasp_a01_strict_access_control_matrix(self) -> None:
         """A01: Anónimos bloqueados en todas las vistas/APIs y OPERADOR bloqueado de módulos ADMIN."""
         anon = Client()
-        protected_pages = ("/dashboard/", "/inventario/", "/bitacora/", "/operadores/", "/umbrales/", "/sistema/")
+        protected_pages = ("/dashboard/", "/inventario/", "/bitacora/", "/operadores/", "/umbrales/")
         for route in protected_pages:
             res = anon.get(route)
             self.assertEqual(res.status_code, 302, f"Ruta {route} permitió acceso anónimo")
@@ -108,9 +108,12 @@ class Step8SecurityAndPerformanceTests(SimpleTestCase):
         # OPERADOR no puede entrar a rutas de administración (403 en servidor)
         op = Client()
         self.assertEqual(self._login(op, "operador@sensice.local", "Operador2026!").status_code, 302)
-        for admin_page in ("/operadores/", "/umbrales/", "/sistema/"):
+        for admin_page in ("/operadores/", "/umbrales/"):
             res = op.get(admin_page)
             self.assertEqual(res.status_code, 403, f"OPERADOR pudo acceder a {admin_page}")
+
+        # La ruta obsoleta de diagnóstico técnico debe responder 404
+        self.assertEqual(op.get("/sistema/").status_code, 404)
 
         self.assertEqual(op.get("/api/v1/operadores/").status_code, 403)
         self.assertEqual(
@@ -269,3 +272,38 @@ class Step8SecurityAndPerformanceTests(SimpleTestCase):
                 2.0,
                 f"PC-REND-01 incumplido en {method} {path}: {elapsed:.3f}s >= 2.0s",
             )
+
+    def test_owasp_a05_ui_contains_no_internal_specs_or_tech_leaks(self) -> None:
+        """A05: Las vistas HTML no exponen códigos académicos (HU/OWASP) ni tecnología interna."""
+        forbidden_tokens = (
+            "(HU0",
+            "(OWASP",
+            "MongoDB Atlas",
+            "1.0.0-mvp",
+            "RBAC Protegido",
+            "(HTTP 403)",
+            "Diagnóstico Técnico",
+            "(Piloto)",
+        )
+
+        # Páginas públicas
+        anon = Client()
+        for path in ("/login/", "/recuperar-clave/"):
+            html = anon.get(path).content.decode("utf-8")
+            for token in forbidden_tokens:
+                self.assertNotIn(token, html, f"Texto interno '{token}' visible en {path}")
+
+        # Páginas autenticadas ADMIN
+        admin = Client()
+        self._login(admin, "admin@sensice.local", "AdminSegura2026!")
+        for path in ("/dashboard/", "/inventario/", "/bitacora/", "/operadores/", "/umbrales/"):
+            html = admin.get(path).content.decode("utf-8")
+            for token in forbidden_tokens:
+                self.assertNotIn(token, html, f"Texto interno '{token}' visible en {path}")
+
+        # Página 403 para OPERADOR
+        op = Client()
+        self._login(op, "operador@sensice.local", "Operador2026!")
+        forbidden_html = op.get("/operadores/").content.decode("utf-8")
+        for token in forbidden_tokens:
+            self.assertNotIn(token, forbidden_html, f"Texto interno '{token}' visible en 403")

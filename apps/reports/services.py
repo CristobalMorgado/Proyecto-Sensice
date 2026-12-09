@@ -14,7 +14,6 @@ import logging
 from datetime import date, datetime, time as dt_time, timezone
 from pathlib import Path
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from reportlab.lib import colors
@@ -29,12 +28,11 @@ from apps.monitoring.repositories import (
     IncidenteRepository,
     LecturaRepository,
 )
-from core.exceptions import DomainValidationError, ResourceNotFoundError
+from core.exceptions import DomainValidationError
 from core.security.validators import sanitize_csv_cell
+from core.time_utils import CHILE_TZ, format_chile_parts, to_chile_datetime
 
 security_logger = logging.getLogger("sensice.security")
-
-CHILE_TZ = ZoneInfo("America/Santiago")
 
 EVENT_FILTER_LABELS = {
     "ALL": "Todos los registros",
@@ -135,20 +133,12 @@ def parse_chile_date_and_time_filters(
     }
 
 
-def _to_chile_dt(dt: datetime | None) -> datetime | None:
-    if not isinstance(dt, datetime):
-        return None
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(CHILE_TZ)
-
-
 def _matches_time_of_day(
     dt: datetime | None,
     hora_desde: dt_time | None,
     hora_hasta: dt_time | None,
 ) -> bool:
-    chile_dt = _to_chile_dt(dt)
+    chile_dt = to_chile_datetime(dt)
     if chile_dt is None:
         return False
     local_t = chile_dt.time()
@@ -157,16 +147,6 @@ def _matches_time_of_day(
     if hora_hasta and local_t > hora_hasta.replace(second=59, microsecond=999999):
         return False
     return True
-
-
-def _format_chile_parts(dt: datetime | None) -> tuple[str, str, str]:
-    """Retorna (fecha_dd_mm_yyyy, hora_hh_mm_ss, fecha_hora_completa)."""
-    chile_dt = _to_chile_dt(dt)
-    if chile_dt is None:
-        return "--", "--", "--"
-    fecha = chile_dt.strftime("%d-%m-%Y")
-    hora = chile_dt.strftime("%H:%M:%S")
-    return fecha, hora, f"{fecha} {hora}"
 
 
 def _is_alert_or_preventive(lectura: dict[str, Any]) -> bool:
@@ -228,12 +208,7 @@ class AuditReportService:
         if filter_mode not in self.ALLOWED_EVENT_FILTERS:
             filter_mode = "ALL"
 
-        code = codigo_equipo or settings.SENSICE["DEFAULT_EQUIPMENT_CODE"]
-        equipo = self.equipo_repo.find_by_code(code)
-        if not equipo:
-            raise ResourceNotFoundError(
-                f"El equipo '{code}' no está inicializado. Ejecuta seed_sensice."
-            )
+        equipo = self.equipo_repo.get_required_by_code(codigo_equipo)
 
         equipo_id = equipo["_id"]
         lecturas = self.lectura_repo.find_by_date_range(
@@ -284,7 +259,7 @@ class AuditReportService:
             included_reading_ids.add(lec_id_str)
             inc = incident_by_reading.get(lec_id_str)
             ts = lec.get("timestamp")
-            fecha_cl, hora_cl, fecha_hora_cl = _format_chile_parts(ts)
+            fecha_cl, hora_cl, fecha_hora_cl = format_chile_parts(ts)
 
             registros.append(
                 {
@@ -321,8 +296,8 @@ class AuditReportService:
 
         incidentes_serializados = []
         for inc in incidentes_filtrados:
-            _, _, ts_cl = _format_chile_parts(inc.get("timestamp"))
-            _, _, att_cl = _format_chile_parts(inc.get("fecha_atencion"))
+            _, _, ts_cl = format_chile_parts(inc.get("timestamp"))
+            _, _, att_cl = format_chile_parts(inc.get("fecha_atencion"))
             incidentes_serializados.append(
                 {
                     "id": str(inc["_id"]),
@@ -480,7 +455,7 @@ class AuditReportService:
         else:
             rango_hora = "Todo el día (00:00 a 23:59 hrs)"
 
-        _, _, emision_cl = _format_chile_parts(datetime.now(timezone.utc))
+        _, _, emision_cl = format_chile_parts(datetime.now(timezone.utc))
 
         buffer = io.BytesIO()
         doc = SimpleDocTemplate(

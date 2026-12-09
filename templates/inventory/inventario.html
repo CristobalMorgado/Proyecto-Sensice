@@ -8,7 +8,7 @@
 {% endblock %}
 
 {% block app_content %}
-<!-- RESUMEN KPI Y VALORIZACIÓN EN RESGUARDO (HU03 / BPMN-03) -->
+<!-- RESUMEN KPI Y VALORIZACIÓN EN RESGUARDO -->
 <section class="kpi-strip" aria-label="Resumen de inventario termosensible">
     <article class="kpi-tile kpi-tile--ice">
         <span class="kpi-tile__label">Productos Activos</span>
@@ -28,11 +28,11 @@
     </article>
 </section>
 
-<!-- FORMULARIO DE REGISTRO Y EDICIÓN DE VACUNAS / MEDICAMENTOS (HU03 / CU03) -->
+<!-- FORMULARIO DE REGISTRO Y EDICIÓN DE VACUNAS Y MEDICAMENTOS -->
 <section class="card" id="inventoryFormCard">
     <div class="card__header">
         <div>
-            <h1 id="invFormTitle" class="card__title">Inventario de Medicamentos y Vacunas (HU03)</h1>
+            <h1 id="invFormTitle" class="card__title">Inventario de Medicamentos y Vacunas</h1>
             <p class="card__subtitle">
                 Registra, edita o da de baja lógica los insumos termosensibles almacenados en <strong>{{ SENSICE_EQUIPMENT_CODE }}</strong>.
             </p>
@@ -118,7 +118,7 @@
         </thead>
         <tbody id="inventoryTableBody">
             <tr>
-                <td colspan="6" class="table-empty">Cargando inventario desde MongoDB Atlas...</td>
+                <td colspan="6" class="table-empty">Cargando inventario...</td>
             </tr>
         </tbody>
     </table>
@@ -126,5 +126,5 @@
 {% endblock %}
 
 {% block page_js %}
-<script type="module" src="{% static 'js/pages/inventory.js' %}"></script>
+<script type="module" src="{% static 'js/pages/inventory.js' %}?v=5"></script>
 {% endblock %}

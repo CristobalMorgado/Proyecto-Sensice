@@ -149,7 +149,7 @@ SENSICE = {
         "SENSICE_DEFAULT_EQUIPMENT_NAME", "Refrigerador Principal de Vacunas"
     ).strip(),
     "DEFAULT_EQUIPMENT_LOCATION": os.getenv(
-        "SENSICE_DEFAULT_EQUIPMENT_LOCATION", "Área de Refrigeración Clínica (Piloto)"
+        "SENSICE_DEFAULT_EQUIPMENT_LOCATION", "Área de Refrigeración Clínica"
     ).strip(),
     "MONGODB_URI": os.getenv("MONGODB_URI", "").strip(),
     "MONGODB_DB_NAME": os.getenv("MONGODB_DB_NAME", "sensice_db").strip(),

@@ -90,7 +90,7 @@ class Step7AuditLogAndReportsTests(SimpleTestCase):
         self.equipo_id = self.equipo_repo.create_equipment(
             codigo_equipo="VET_COOLER_01",
             nombre="Refrigerador Principal",
-            ubicacion="Área de Refrigeración Clínica (Piloto)",
+            ubicacion="Área de Refrigeración Clínica",
             api_key_hash=hash_api_key(generate_api_key()),
             temp_min=2.0,
             temp_max=8.0,

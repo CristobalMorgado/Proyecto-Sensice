@@ -17,7 +17,6 @@ import logging
 import threading
 from datetime import datetime, timedelta, timezone
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from bson import ObjectId
 from django.conf import settings
@@ -33,18 +32,10 @@ from apps.monitoring.repositories import (
 from core.exceptions import DomainValidationError, ResourceNotFoundError
 from core.notifications.smtp_service import SmtpNotificationService
 from core.security.validators import validate_temperature_range
+from core.time_utils import format_chile_timestamp
 
 app_logger = logging.getLogger("sensice.app")
 security_logger = logging.getLogger("sensice.security")
-
-CHILE_TZ = ZoneInfo("America/Santiago")
-
-
-def format_chile_timestamp(dt: datetime) -> str:
-    """Formatea un datetime UTC a hora oficial de Chile para correos y reportes."""
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(CHILE_TZ).strftime("%d-%m-%Y %H:%M:%S (Chile)")
 
 
 def serialize_incident(doc: dict[str, Any]) -> dict[str, Any]:
@@ -436,12 +427,7 @@ class MonitorDashboardService:
         codigo_equipo: str | None = None,
     ) -> dict[str, Any]:
         selected_window = window if window in self.ALLOWED_WINDOWS else "recent"
-        code = codigo_equipo or settings.SENSICE["DEFAULT_EQUIPMENT_CODE"]
-        equipo = self.equipo_repo.find_by_code(code)
-        if not equipo:
-            raise ResourceNotFoundError(
-                f"El equipo '{code}' no está inicializado. Ejecuta seed_sensice."
-            )
+        equipo = self.equipo_repo.get_required_by_code(codigo_equipo)
 
         equipo_id = equipo["_id"]
         now_utc = datetime.now(timezone.utc)
@@ -504,10 +490,7 @@ class ThresholdService:
         self.lectura_repo = lectura_repo or LecturaRepository()
 
     def get_thresholds(self, codigo_equipo: str | None = None) -> dict[str, Any]:
-        code = codigo_equipo or settings.SENSICE["DEFAULT_EQUIPMENT_CODE"]
-        equipo = self.equipo_repo.find_by_code(code)
-        if not equipo:
-            raise ResourceNotFoundError(f"El equipo '{code}' no existe.")
+        equipo = self.equipo_repo.get_required_by_code(codigo_equipo)
         return serialize_equipment(equipo)
 
     def update_thresholds(
@@ -519,10 +502,8 @@ class ThresholdService:
         codigo_equipo: str | None = None,
     ) -> dict[str, Any]:
         min_val, max_val = validate_temperature_range(temp_min, temp_max)
-        code = codigo_equipo or settings.SENSICE["DEFAULT_EQUIPMENT_CODE"]
-        equipo = self.equipo_repo.find_by_code(code)
-        if not equipo:
-            raise ResourceNotFoundError(f"El equipo '{code}' no existe.")
+        equipo = self.equipo_repo.get_required_by_code(codigo_equipo)
+        code = equipo["codigo_equipo"]
 
         equipo_id = equipo["_id"]
         self.equipo_repo.update_thresholds(
