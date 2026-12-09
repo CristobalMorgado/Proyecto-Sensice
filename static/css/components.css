@@ -211,27 +211,41 @@
     margin: 0;
 }
 
+.form-helper-right {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 0.25rem;
+}
+
 .form-input {
     width: 100%;
     min-height: var(--touch-target);
     padding: 0.625rem 0.875rem;
-    background-color: var(--bg-950);
-    color: var(--text-primary);
-    border: 1px solid var(--border-subtle);
+    background-color: var(--input-bg);
+    color: var(--input-text);
+    border: 1px solid var(--input-border);
     border-radius: var(--radius-sm);
     font-family: inherit;
     font-size: 0.95rem;
-    transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+    color-scheme: light;
+    transition: background-color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .form-input::placeholder {
-    color: var(--text-muted);
+    color: var(--input-placeholder);
 }
 
 .form-input:focus {
     outline: none;
-    border-color: var(--ice-400);
+    background-color: var(--input-bg-focus);
+    border-color: var(--ice-500);
     box-shadow: var(--shadow-glow-ice);
+}
+
+.form-input--compact {
+    min-height: 36px;
+    padding: 0.35rem 0.75rem;
+    font-size: 0.85rem;
 }
 
 .password-field {
@@ -255,13 +269,13 @@
     border: none;
     border-radius: var(--radius-sm);
     background: transparent;
-    color: var(--text-secondary);
+    color: #334155;
     cursor: pointer;
 }
 
 .password-toggle:hover {
-    color: var(--ice-400);
-    background-color: rgba(0, 187, 249, 0.08);
+    color: var(--ice-500);
+    background-color: rgba(0, 168, 232, 0.12);
 }
 
 /* --- Alertas y mensajes --- */
@@ -269,7 +283,12 @@
     padding: 0.85rem 1rem;
     border-radius: var(--radius-sm);
     font-size: 0.875rem;
+    line-height: 1.45;
     border: 1px solid transparent;
+}
+
+form + .alert-box {
+    margin-top: 1rem;
 }
 
 .alert-box--error {
@@ -331,6 +350,43 @@
     color: var(--text-primary);
 }
 
+/* --- Contenedor con barra deslizadora para historiales extensos --- */
+.table-scroll-box {
+    max-height: 480px;
+    overflow-y: auto;
+    overflow-x: auto;
+    padding-right: 0.35rem;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) var(--bg-900);
+}
+
+.table-scroll-box::-webkit-scrollbar {
+    width: 9px;
+    height: 9px;
+}
+
+.table-scroll-box::-webkit-scrollbar-track {
+    background: var(--bg-900);
+    border-radius: var(--radius-pill);
+}
+
+.table-scroll-box::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    border-radius: var(--radius-pill);
+    border: 2px solid var(--bg-900);
+}
+
+.table-scroll-box::-webkit-scrollbar-thumb:hover {
+    background: var(--ice-400);
+}
+
+.table-scroll-box .data-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background-color: var(--bg-800);
+}
+
 /* --- Tabla Mobile-First (Tarjetas en celular, Tabla en >= 768px) --- */
 .data-table {
     width: 100%;
@@ -388,6 +444,23 @@
     padding: 2rem 1rem;
     color: var(--text-secondary);
     font-size: 0.9rem;
+}
+
+.row--critical {
+    background-color: rgba(239, 68, 68, 0.14) !important;
+    border-color: var(--status-critical-border);
+}
+
+.row--warn {
+    background-color: rgba(245, 158, 11, 0.13) !important;
+    border-color: var(--status-warn-border);
+}
+
+.sha-pill {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--ice-300);
+    word-break: break-all;
 }
 
 /* --- Modales Accesibles --- */

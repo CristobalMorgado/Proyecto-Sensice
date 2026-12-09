@@ -3,20 +3,16 @@
 
 {% block body %}
 <div class="auth-shell">
-    <main class="auth-card">
+    <main class="auth-card {% block auth_card_modifier %}{% endblock %}">
         <div class="auth-brand">
-            <svg class="auth-brand__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <line x1="12" y1="2" x2="12" y2="22"></line>
-                <line x1="2" y1="12" x2="22" y2="12"></line>
-                <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
-                <line x1="19.07" y1="4.93" x2="4.93" y2="19.07"></line>
-            </svg>
-            <h1 class="auth-brand__title">Sens<span class="brand__accent">Ice</span></h1>
-            <p class="auth-brand__subtitle">{{ SENSICE_CLINIC_NAME }} — Control de Cadena de Frío</p>
+            <a href="{% url 'home' %}" class="auth-brand__link" title="SensIce — Inicio">
+                <img src="{% static 'img/sensice-logo.png' %}" alt="SensIce IoT — Monitoreo de Cadena de Frío" class="auth-brand__logo">
+            </a>
+            <p class="auth-brand__subtitle">{{ SENSICE_CLINIC_NAME }}</p>
         </div>
 
         {% if messages %}
-        <div class="stack-sm">
+        <div class="stack-sm auth-messages">
             {% for msg in messages %}
             <div class="alert-box {% if msg.tags == 'success' %}alert-box--success{% elif msg.tags == 'error' %}alert-box--error{% else %}alert-box--info{% endif %}" role="status">
                 {{ msg }}
@@ -29,7 +25,7 @@
     </main>
 
     <footer class="auth-footer">
-        Plataforma protegida bajo estándares OWASP · Ley N° 19.628 · Ley N° 21.663
+        SensIce — Plataforma de Monitoreo Térmico y Alertas Tempranas
     </footer>
 </div>
 {% endblock %}

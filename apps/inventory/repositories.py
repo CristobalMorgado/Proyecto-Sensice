@@ -22,6 +22,12 @@ class InsumoRepository(BaseRepository):
             sort=[("fecha_vencimiento", ASCENDING), ("nombre", ASCENDING)],
         )
 
+    def list_all_by_equipment(self, equipo_id: ObjectId) -> list[dict[str, Any]]:
+        return self.find_many(
+            query={"equipo_id": equipo_id},
+            sort=[("activo", -1), ("fecha_vencimiento", ASCENDING), ("nombre", ASCENDING)],
+        )
+
     def create_insumo(
         self,
         *,

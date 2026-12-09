@@ -1,6 +1,6 @@
 """
-Configuración base de SensIce (Monitoreo de Cadena de Frío — Veterinaria Pulso).
-Alineada con OWASP Top 10, Ley N° 19.628, Ley N° 21.663 y Decreto N° 7.
+Configuración base de SensIce (Monitoreo de Cadena de Frío).
+Alineada con estándares OWASP Top 10 y buenas prácticas de desarrollo seguro.
 """
 
 from __future__ import annotations
@@ -143,13 +143,13 @@ REST_FRAMEWORK = {
 
 # Configuración centralizada de negocio, MongoDB Atlas y SMTP
 SENSICE = {
-    "CLINIC_NAME": os.getenv("SENSICE_CLINIC_NAME", "Veterinaria Pulso").strip(),
+    "CLINIC_NAME": os.getenv("SENSICE_CLINIC_NAME", "Clínica Veterinaria").strip(),
     "DEFAULT_EQUIPMENT_CODE": os.getenv("SENSICE_DEFAULT_EQUIPMENT_CODE", "VET_COOLER_01").strip(),
     "DEFAULT_EQUIPMENT_NAME": os.getenv(
         "SENSICE_DEFAULT_EQUIPMENT_NAME", "Refrigerador Principal de Vacunas"
     ).strip(),
     "DEFAULT_EQUIPMENT_LOCATION": os.getenv(
-        "SENSICE_DEFAULT_EQUIPMENT_LOCATION", "Sala Clínica - Veterinaria Pulso (Maipú)"
+        "SENSICE_DEFAULT_EQUIPMENT_LOCATION", "Área de Refrigeración Clínica (Piloto)"
     ).strip(),
     "MONGODB_URI": os.getenv("MONGODB_URI", "").strip(),
     "MONGODB_DB_NAME": os.getenv("MONGODB_DB_NAME", "sensice_db").strip(),

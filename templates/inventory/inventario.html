@@ -1,0 +1,130 @@
+{% extends "layouts/app_layout.html" %}
+{% load static %}
+
+{% block title %}Inventario de Medicamentos y Vacunas | SensIce{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=3">
+{% endblock %}
+
+{% block app_content %}
+<!-- RESUMEN KPI Y VALORIZACIÓN EN RESGUARDO (HU03 / BPMN-03) -->
+<section class="kpi-strip" aria-label="Resumen de inventario termosensible">
+    <article class="kpi-tile kpi-tile--ice">
+        <span class="kpi-tile__label">Productos Activos</span>
+        <span id="kpiInvActive" class="kpi-tile__value">--</span>
+    </article>
+    <article class="kpi-tile kpi-tile--ice">
+        <span class="kpi-tile__label">Unidades en Stock</span>
+        <span id="kpiInvUnits" class="kpi-tile__value">--</span>
+    </article>
+    <article class="kpi-tile kpi-tile--ok">
+        <span class="kpi-tile__label">Valorización Total</span>
+        <span id="kpiInvValue" class="kpi-tile__value">$0</span>
+    </article>
+    <article class="kpi-tile kpi-tile--warn">
+        <span class="kpi-tile__label">Por Vencer / Stock Bajo</span>
+        <span id="kpiInvAlerts" class="kpi-tile__value">0</span>
+    </article>
+</section>
+
+<!-- FORMULARIO DE REGISTRO Y EDICIÓN DE VACUNAS / MEDICAMENTOS (HU03 / CU03) -->
+<section class="card" id="inventoryFormCard">
+    <div class="card__header">
+        <div>
+            <h1 id="invFormTitle" class="card__title">Inventario de Medicamentos y Vacunas (HU03)</h1>
+            <p class="card__subtitle">
+                Registra, edita o da de baja lógica los insumos termosensibles almacenados en <strong>{{ SENSICE_EQUIPMENT_CODE }}</strong>.
+            </p>
+        </div>
+        <span id="invEquipRangeBadge" class="badge badge--ice">Refrigerador: 2.0 °C a 8.0 °C</span>
+    </div>
+
+    <form id="formInsumo" class="form-grid form-grid--4" autocomplete="off" novalidate>
+        <input type="hidden" id="insumoEditId">
+
+        <div class="form-group">
+            <label class="form-label" for="invNombre">Medicamento / Vacuna *</label>
+            <input type="text" id="invNombre" placeholder="Ej: Vacuna Séxtuple Canina" minlength="2" maxlength="150" required class="form-input">
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="invLote">Lote (Opcional)</label>
+            <input type="text" id="invLote" placeholder="Ej: VAC-2026-C03" maxlength="80" class="form-input">
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="invTempMin">Temp. Mín (°C) *</label>
+            <input type="number" step="0.1" min="-50" max="80" id="invTempMin" value="2.0" required class="form-input">
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="invTempMax">Temp. Máx (°C) *</label>
+            <input type="number" step="0.1" min="-50" max="80" id="invTempMax" value="8.0" required class="form-input">
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="invStock">Stock Disponible *</label>
+            <input type="number" min="0" step="1" id="invStock" placeholder="25" required class="form-input">
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="invPrecio">Precio Unitario ($ CLP) *</label>
+            <input type="number" min="0" step="1" id="invPrecio" placeholder="12500" required class="form-input">
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="invVencimiento">Fecha de Vencimiento *</label>
+            <input type="date" id="invVencimiento" required class="form-input">
+        </div>
+
+        <div class="form-group">
+            <span class="form-label">&nbsp;</span>
+            <div class="btn-group">
+                <button type="submit" id="btnSaveInsumo" class="btn btn--primary btn--full">Registrar Medicamento</button>
+                <button type="button" id="btnCancelEditInsumo" class="btn btn--secondary btn--full is-hidden">Cancelar Edición</button>
+            </div>
+        </div>
+    </form>
+
+    <div id="invFormError" class="alert-box alert-box--error is-hidden" role="alert"></div>
+</section>
+
+<!-- LISTADO RESPONSIVO DE INSUMOS (TARJETAS EN CELULAR, TABLA EN ESCRITORIO) -->
+<section class="card" id="inventoryListSection">
+    <div class="card__header">
+        <div>
+            <h2 class="card__title">Productos Refrigerados</h2>
+            <p class="card__subtitle">La baja lógica retira el producto de circulación sin destruir su respaldo histórico sanitario.</p>
+        </div>
+
+        <div class="btn-group">
+            <input type="search" id="invSearchInput" placeholder="Buscar por nombre o lote..." class="form-input form-input--compact form-input--inline" aria-label="Buscar medicamento o lote">
+            <button type="button" id="btnInvFilterActive" class="btn btn--primary btn--sm" aria-pressed="true">Mostrar activos</button>
+            <button type="button" id="btnInvFilterAll" class="btn btn--secondary btn--sm" aria-pressed="false">Mostrar todos</button>
+        </div>
+    </div>
+
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Medicamento / Vacuna</th>
+                <th class="cell-center">Rango Térmico</th>
+                <th class="cell-center">Stock</th>
+                <th class="cell-right">Precio Unit. / Total</th>
+                <th class="cell-center">Vencimiento</th>
+                <th class="cell-right">Acciones</th>
+            </tr>
+        </thead>
+        <tbody id="inventoryTableBody">
+            <tr>
+                <td colspan="6" class="table-empty">Cargando inventario desde MongoDB Atlas...</td>
+            </tr>
+        </tbody>
+    </table>
+</section>
+{% endblock %}
+
+{% block page_js %}
+<script type="module" src="{% static 'js/pages/inventory.js' %}"></script>
+{% endblock %}

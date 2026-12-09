@@ -1,0 +1,52 @@
+# ==============================================================================
+# SensIce — Blueprint de Despliegue en Render (Plan Gratuito HTTPS + Gunicorn)
+# Las credenciales sensibles (sync: false) se configuran de forma privada en el
+# panel Environment Variables de Render y nunca se versionan en Git.
+# ==============================================================================
+services:
+  - type: web
+    name: sensice-web
+    runtime: python
+    plan: free
+    region: oregon
+    branch: main
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    startCommand: gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 60 --access-logfile - --error-logfile -
+    healthCheckPath: /api/v1/health/
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: DJANGO_ENV
+        value: "production"
+      - key: DJANGO_SETTINGS_MODULE
+        value: "config.settings.production"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_ALLOWED_HOSTS
+        sync: false
+      - key: DJANGO_CSRF_TRUSTED_ORIGINS
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: MONGODB_DB_NAME
+        value: "sensice_db"
+      - key: SMTP_HOST
+        value: "smtp.gmail.com"
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USE_TLS
+        value: "True"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_FROM_EMAIL
+        sync: false
+      - key: SENSICE_CLINIC_NAME
+        value: "Clínica Veterinaria"
+      - key: SENSICE_DEFAULT_EQUIPMENT_CODE
+        value: "VET_COOLER_01"
+      - key: SENSICE_DEFAULT_EQUIPMENT_NAME
+        value: "Refrigerador Principal de Vacunas"
+      - key: SENSICE_DEFAULT_EQUIPMENT_LOCATION
+        value: "Área de Refrigeración Clínica (Piloto)"

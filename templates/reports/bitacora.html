@@ -1,0 +1,124 @@
+{% extends "layouts/app_layout.html" %}
+{% load static %}
+
+{% block title %}Bitácora y Reportes | SensIce{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=3">
+{% endblock %}
+
+{% block app_content %}
+<!-- RESUMEN KPI DEL PERÍODO CONSULTADO (HU07) -->
+<section class="kpi-strip" aria-label="Resumen del historial filtrado">
+    <article class="kpi-tile kpi-tile--ice">
+        <span class="kpi-tile__label">Registros en Período</span>
+        <span id="kpiAuditTotal" class="kpi-tile__value">--</span>
+    </article>
+    <article class="kpi-tile kpi-tile--ice">
+        <span class="kpi-tile__label">Rango Observado</span>
+        <span id="kpiAuditRange" class="kpi-tile__value">-- °C</span>
+    </article>
+    <article class="kpi-tile kpi-tile--critical">
+        <span class="kpi-tile__label">Incidentes Críticos</span>
+        <span id="kpiAuditIncidents" class="kpi-tile__value">0</span>
+    </article>
+    <article class="kpi-tile kpi-tile--ok">
+        <span class="kpi-tile__label">Lecturas en Rango</span>
+        <span id="kpiAuditCompliance" class="kpi-tile__value">100%</span>
+    </article>
+</section>
+
+<!-- CABECERA, FILTROS POR FECHA / HORA / EVENTO Y EXPORTACIÓN CSV / PDF (HU07) -->
+<section class="card" id="auditSection">
+    <div class="card__header">
+        <div>
+            <h1 class="card__title">Bitácora Histórica y Reportes (HU07)</h1>
+            <p class="card__subtitle">
+                Registro histórico de solo lectura (sin edición ni borrado). Filtra por fechas, franja horaria o tipo de evento y descarga en CSV o PDF.
+            </p>
+        </div>
+
+        <div class="btn-group">
+            <span class="badge badge--ice">Solo Lectura · Inalterable</span>
+            <button type="button" id="btnExportCsv" class="btn btn--ok btn--sm">Descargar CSV</button>
+            <button type="button" id="btnExportPdf" class="btn btn--danger btn--sm">Exportar PDF</button>
+        </div>
+    </div>
+
+    <form id="formAuditFilter" class="form-grid form-grid--3" autocomplete="off" novalidate>
+        <div class="form-group">
+            <label class="form-label" for="auditFechaDesde">Fecha Desde</label>
+            <input type="date" id="auditFechaDesde" class="form-input">
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="auditFechaHasta">Fecha Hasta</label>
+            <input type="date" id="auditFechaHasta" class="form-input">
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="auditEvento">Tipo de Evento</label>
+            <select id="auditEvento" class="form-input">
+                <option value="ALL">Todos los registros</option>
+                <option value="ALERTS">Solo alertas y preventivos</option>
+                <option value="NORMAL">Solo lecturas normales</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="auditHoraDesde">Hora Desde (Opcional)</label>
+            <input type="time" id="auditHoraDesde" class="form-input">
+        </div>
+
+        <div class="form-group">
+            <label class="form-label" for="auditHoraHasta">Hora Hasta (Opcional)</label>
+            <input type="time" id="auditHoraHasta" class="form-input">
+        </div>
+
+        <div class="form-group">
+            <span class="form-label">&nbsp;</span>
+            <div class="btn-group">
+                <button type="submit" id="btnAuditFilter" class="btn btn--primary btn--full">Filtrar</button>
+                <button type="button" id="btnAuditReset" class="btn btn--secondary btn--full">Ver Todo</button>
+            </div>
+        </div>
+    </form>
+
+    <div id="auditError" class="alert-box alert-box--error is-hidden" role="alert"></div>
+</section>
+
+<!-- TABLA CRONOLÓGICA INALTERABLE (SIN CONTROLES DE EDICIÓN NI BORRADO) -->
+<section class="card">
+    <div class="card__header">
+        <div>
+            <h2 class="card__title">Historial Cronológico de Mediciones</h2>
+            <p id="auditFilterSummary" class="card__subtitle">Mostrando todos los registros disponibles.</p>
+        </div>
+        <span id="auditCountBadge" class="badge badge--ice">Cargando...</span>
+    </div>
+
+    <div class="table-scroll-box">
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th>Fecha</th>
+                    <th>Hora (Chile)</th>
+                    <th>Equipo</th>
+                    <th class="cell-center">Temperatura</th>
+                    <th class="cell-center">Suministro</th>
+                    <th>Evento / Estado</th>
+                </tr>
+            </thead>
+            <tbody id="auditTableBody">
+                <tr>
+                    <td colspan="6" class="table-empty">Cargando bitácora histórica desde MongoDB Atlas...</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}
+
+{% block page_js %}
+<script type="module" src="{% static 'js/pages/bitacora.js' %}"></script>
+{% endblock %}

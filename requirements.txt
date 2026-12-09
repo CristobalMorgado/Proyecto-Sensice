@@ -11,8 +11,10 @@ certifi>=2024.8.30
 python-dotenv>=1.0,<2.0
 argon2-cffi>=23.1,<26.0
 
-# Reportes Sanitarios PDF (HU07)
+# Reportes Técnicos PDF y Zona Horaria Chile (HU07)
 reportlab>=4.2,<5.0
+pillow>=10.0,<14.0
+tzdata>=2024.1
 
 # Servidor de Producción y Archivos Estáticos (Render / Docker)
 whitenoise>=6.8,<7.0

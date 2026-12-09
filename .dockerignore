@@ -1,0 +1,17 @@
+# Entorno y secretos locales (nunca copiar a la imagen — OWASP A05)
+.env
+.env.*
+!.env.example
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+logs/
+staticfiles/
+.git/
+.gitignore
+.vscode/
+.pytest_cache/
+tests/
+scripts/
+*.md

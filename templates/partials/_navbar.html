@@ -1,12 +1,8 @@
+{% load static %}
 <header class="site-header">
     <div class="site-header__inner">
-        <a class="brand" href="{% url 'dashboard' %}">
-            <svg class="brand__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <line x1="12" y1="2" x2="12" y2="22"></line>
-                <line x1="2" y1="12" x2="22" y2="12"></line>
-                <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
-                <line x1="19.07" y1="4.93" x2="4.93" y2="19.07"></line>
-            </svg>
+        <a class="brand" href="{% url 'dashboard' %}" title="Ir al Monitor en Vivo">
+            <img src="{% static 'img/sensice-icon.png' %}" alt="Logo SensIce" class="brand__logo-img">
             <span>Sens<span class="brand__accent">Ice</span></span>
         </a>
 
@@ -14,12 +10,12 @@
             <a class="nav-link {% if active_nav == 'monitor' %}nav-link--active{% endif %}" href="{% url 'dashboard' %}">
                 Monitor en Vivo
             </a>
-            <span class="nav-link nav-link--disabled" title="Disponible en el Paso 6">
+            <a class="nav-link {% if active_nav == 'inventario' %}nav-link--active{% endif %}" href="{% url 'inventario' %}">
                 Inventario
-            </span>
-            <span class="nav-link nav-link--disabled" title="Disponible en el Paso 7">
+            </a>
+            <a class="nav-link {% if active_nav == 'bitacora' %}nav-link--active{% endif %}" href="{% url 'bitacora' %}">
                 Bitácora y Reportes
-            </span>
+            </a>
             {% if SENSICE_CURRENT_USER.rol == "ADMIN" %}
             <a class="nav-link {% if active_nav == 'umbrales' %}nav-link--active{% endif %}" href="{% url 'umbrales' %}">
                 Umbrales
@@ -63,7 +59,10 @@
 <div id="mobileDrawerBackdrop" class="mobile-drawer-backdrop is-hidden"></div>
 <aside id="mobileDrawer" class="mobile-drawer is-hidden" aria-label="Menú móvil">
     <div class="mobile-drawer__header">
-        <span class="brand">Sens<span class="brand__accent">Ice</span></span>
+        <a class="brand" href="{% url 'dashboard' %}">
+            <img src="{% static 'img/sensice-icon.png' %}" alt="Logo SensIce" class="brand__logo-img">
+            <span>Sens<span class="brand__accent">Ice</span></span>
+        </a>
         <button type="button" class="btn btn--ghost btn--sm" id="mobileMenuClose" aria-label="Cerrar menú">
             Cerrar
         </button>
@@ -83,8 +82,12 @@
         <a class="nav-link {% if active_nav == 'monitor' %}nav-link--active{% endif %}" href="{% url 'dashboard' %}">
             Monitor en Vivo
         </a>
-        <span class="nav-link nav-link--disabled">Inventario (Paso 6)</span>
-        <span class="nav-link nav-link--disabled">Bitácora y Reportes (Paso 7)</span>
+        <a class="nav-link {% if active_nav == 'inventario' %}nav-link--active{% endif %}" href="{% url 'inventario' %}">
+            Inventario de Insumos
+        </a>
+        <a class="nav-link {% if active_nav == 'bitacora' %}nav-link--active{% endif %}" href="{% url 'bitacora' %}">
+            Bitácora y Reportes
+        </a>
         {% if SENSICE_CURRENT_USER.rol == "ADMIN" %}
         <a class="nav-link {% if active_nav == 'umbrales' %}nav-link--active{% endif %}" href="{% url 'umbrales' %}">
             Umbrales Térmicos

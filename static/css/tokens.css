@@ -10,6 +10,7 @@
     --bg-800: #111c2e;
     --bg-700: #172740;
     --bg-600: #1f3454;
+    --header-bg: rgba(17, 28, 46, 0.96);
 
     /* Acentos SensIce */
     --ice-500: #00a8e8;
@@ -23,6 +24,13 @@
     --text-muted: #64748b;
     --border-subtle: #1e3a5f;
     --border-strong: #2c4f7c;
+
+    /* Inputs claros (celeste hielo suave / blanco con texto oscuro legible) */
+    --input-bg: #f4faff;
+    --input-bg-focus: #ffffff;
+    --input-text: #0f172a;
+    --input-placeholder: #64748b;
+    --input-border: #93c5fd;
 
     /* Estados semafóricos (ÓPTIMO / PREVENTIVO / CRÍTICO) */
     --status-ok: #10b981;

@@ -4,7 +4,7 @@
 {% block title %}Monitor en Vivo | SensIce{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/dashboard.css' %}">
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=3">
 {% endblock %}
 
 {% block app_content %}
@@ -52,19 +52,19 @@
 
 <!-- MINI-KPIS DE LA VENTANA TEMPORAL -->
 <section class="kpi-strip" aria-label="Resumen térmico de la ventana seleccionada">
-    <article class="kpi-tile">
+    <article class="kpi-tile kpi-tile--ice">
         <span class="kpi-tile__label">Mínima (Ventana)</span>
         <span id="kpiMinTemp" class="kpi-tile__value">-- °C</span>
     </article>
-    <article class="kpi-tile">
+    <article class="kpi-tile kpi-tile--ok">
         <span class="kpi-tile__label">Promedio</span>
         <span id="kpiAvgTemp" class="kpi-tile__value">-- °C</span>
     </article>
-    <article class="kpi-tile">
+    <article class="kpi-tile kpi-tile--warn">
         <span class="kpi-tile__label">Máxima (Ventana)</span>
         <span id="kpiMaxTemp" class="kpi-tile__value">-- °C</span>
     </article>
-    <article class="kpi-tile">
+    <article class="kpi-tile kpi-tile--ice">
         <span class="kpi-tile__label">Insumos en Resguardo</span>
         <span id="kpiInsumosCount" class="kpi-tile__value">--</span>
     </article>

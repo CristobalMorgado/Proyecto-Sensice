@@ -37,14 +37,14 @@ class Step5DashboardAndThresholdsTests(SimpleTestCase):
 
         self.admin_id = self.user_repo.create_user(
             nombre="Dra. Andrea Valenzuela",
-            email="admin@veterinariapulso.cl",
+            email="admin@sensice.local",
             password_hash=hash_password("AdminSegura2026!"),
             rol="ADMIN",
             activo=True,
         )
         self.user_repo.create_user(
             nombre="Operador Clínico",
-            email="operador@veterinariapulso.cl",
+            email="operador@sensice.local",
             password_hash=hash_password("Operador2026!"),
             rol="OPERADOR",
             activo=True,
@@ -54,7 +54,7 @@ class Step5DashboardAndThresholdsTests(SimpleTestCase):
         self.equipo_id = self.equipo_repo.create_equipment(
             codigo_equipo="VET_COOLER_01",
             nombre="Refrigerador Principal",
-            ubicacion="Veterinaria Pulso - Maipú",
+            ubicacion="Área de Refrigeración Clínica",
             api_key_hash=hash_api_key(self.raw_api_key),
             temp_min=2.0,
             temp_max=8.0,
@@ -103,7 +103,7 @@ class Step5DashboardAndThresholdsTests(SimpleTestCase):
 
     def test_dashboard_renders_local_chartjs_and_live_api_windows(self) -> None:
         client = Client()
-        self._login(client, "operador@veterinariapulso.cl", "Operador2026!")
+        self._login(client, "operador@sensice.local", "Operador2026!")
 
         page = client.get("/dashboard/")
         self.assertEqual(page.status_code, 200)
@@ -128,7 +128,7 @@ class Step5DashboardAndThresholdsTests(SimpleTestCase):
 
     def test_rbac_blocks_operador_from_thresholds_page_and_put_api(self) -> None:
         op_client = Client()
-        self._login(op_client, "operador@veterinariapulso.cl", "Operador2026!")
+        self._login(op_client, "operador@sensice.local", "Operador2026!")
 
         self.assertEqual(op_client.get("/umbrales/").status_code, 403)
         # Operador puede consultar GET pero NUNCA modificar PUT
@@ -142,7 +142,7 @@ class Step5DashboardAndThresholdsTests(SimpleTestCase):
 
     def test_admin_updates_thresholds_validates_min_lt_max_and_audits(self) -> None:
         admin_client = Client()
-        self._login(admin_client, "admin@veterinariapulso.cl", "AdminSegura2026!")
+        self._login(admin_client, "admin@sensice.local", "AdminSegura2026!")
 
         self.assertEqual(admin_client.get("/umbrales/").status_code, 200)
 

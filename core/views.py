@@ -13,8 +13,10 @@ from rest_framework.response import Response
 
 from core.db.mongo_client import MongoConnectionManager
 from core.db.schema import OFFICIAL_COLLECTIONS, get_collections_summary
+from core.security.permissions import require_role
 
 
+@require_role("ADMIN")
 def system_status_view(request: HttpRequest) -> HttpResponse:
     """
     Vista de verificación técnica: muestra estado OWASP, conexión TLS a MongoDB Atlas

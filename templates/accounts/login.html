@@ -2,6 +2,8 @@
 
 {% block title %}Iniciar Sesión | SensIce{% endblock %}
 
+{% block auth_card_modifier %}auth-card--borderless{% endblock %}
+
 {% block auth_content %}
 <form method="post" action="{% url 'login' %}" class="stack-md" novalidate>
     {% csrf_token %}
@@ -22,7 +24,7 @@
             id="loginEmail"
             name="email"
             value="{{ submitted_email }}"
-            placeholder="nombre@veterinariapulso.cl"
+            placeholder="correo@ejemplo.cl"
             autocomplete="email"
             required
             class="form-input"
@@ -30,10 +32,7 @@
     </div>
 
     <div class="form-group">
-        <div class="form-label-row">
-            <label class="form-label" for="loginPassword">Contraseña</label>
-            <a href="{% url 'password_reset_request' %}" class="form-hint">¿Olvidaste tu contraseña?</a>
-        </div>
+        <label class="form-label" for="loginPassword">Contraseña</label>
         <div class="password-field">
             <input
                 type="password"
@@ -55,6 +54,9 @@
                     <circle cx="12" cy="12" r="3"></circle>
                 </svg>
             </button>
+        </div>
+        <div class="form-helper-right">
+            <a href="{% url 'password_reset_request' %}" class="form-hint">¿Olvidaste tu contraseña?</a>
         </div>
     </div>
 

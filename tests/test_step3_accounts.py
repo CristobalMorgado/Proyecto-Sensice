@@ -35,14 +35,14 @@ class Step3AccountsAndRbacTests(SimpleTestCase):
         self.user_repo = UsuarioRepository(database=self.db)
         self.admin_id = self.user_repo.create_user(
             nombre="Dra. Andrea Valenzuela",
-            email="admin@veterinariapulso.cl",
+            email="admin@sensice.local",
             password_hash=hash_password("AdminSegura2026!"),
             rol="ADMIN",
             activo=True,
         )
         self.operador_id = self.user_repo.create_user(
             nombre="Carlos Operador",
-            email="operador@veterinariapulso.cl",
+            email="operador@sensice.local",
             password_hash=hash_password("Operador2026!"),
             rol="OPERADOR",
             activo=True,
@@ -76,7 +76,7 @@ class Step3AccountsAndRbacTests(SimpleTestCase):
         client = Client()
         res = self._login(
             client,
-            "admin@veterinariapulso.cl",
+            "admin@sensice.local",
             "AdminSegura2026!",
             next_url="https://sitio-malicioso.example/phish",
         )
@@ -87,18 +87,18 @@ class Step3AccountsAndRbacTests(SimpleTestCase):
     def test_invalid_credentials_show_generic_error_and_trigger_rate_limit(self) -> None:
         client = Client()
         for _ in range(5):
-            res = self._login(client, "admin@veterinariapulso.cl", "ClaveMala123")
+            res = self._login(client, "admin@sensice.local", "ClaveMala123")
             self.assertEqual(res.status_code, 200)
             self.assertContains(res, "Correo electrónico o contraseña incorrectos.")
 
         # 6to intento bloqueado por rate-limit incluso si prueba otra clave
-        blocked = self._login(client, "admin@veterinariapulso.cl", "AdminSegura2026!")
+        blocked = self._login(client, "admin@sensice.local", "AdminSegura2026!")
         self.assertEqual(blocked.status_code, 200)
         self.assertContains(blocked, "Demasiados intentos fallidos")
 
     def test_rbac_blocks_operador_on_page_and_api(self) -> None:
         client = Client()
-        login_res = self._login(client, "operador@veterinariapulso.cl", "Operador2026!")
+        login_res = self._login(client, "operador@sensice.local", "Operador2026!")
         self.assertEqual(login_res.status_code, 302)
 
         # Operador puede ver /dashboard/
@@ -129,7 +129,7 @@ class Step3AccountsAndRbacTests(SimpleTestCase):
         res_login = admin_client.post(
             "/login/",
             {
-                "email": "admin@veterinariapulso.cl",
+                "email": "admin@sensice.local",
                 "password": "AdminSegura2026!",
                 "csrfmiddlewaretoken": csrf_token,
             },
@@ -142,7 +142,7 @@ class Step3AccountsAndRbacTests(SimpleTestCase):
             data=json.dumps(
                 {
                     "nombre": "Nuevo Operador",
-                    "email": "nuevo@veterinariapulso.cl",
+                    "email": "nuevo@sensice.local",
                     "password": "ClaveFuerte99",
                 }
             ),
@@ -161,7 +161,7 @@ class Step3AccountsAndRbacTests(SimpleTestCase):
             data=json.dumps(
                 {
                     "nombre": "Camila Veterinaria",
-                    "email": "camila@veterinariapulso.cl",
+                    "email": "camila@sensice.local",
                     "password": "ClaveFuerte99",
                 }
             ),
@@ -177,7 +177,7 @@ class Step3AccountsAndRbacTests(SimpleTestCase):
             data=json.dumps(
                 {
                     "nombre": "Duplicada",
-                    "email": "camila@veterinariapulso.cl",
+                    "email": "camila@sensice.local",
                     "password": "ClaveFuerte99",
                 }
             ),
@@ -199,7 +199,7 @@ class Step3AccountsAndRbacTests(SimpleTestCase):
         # La operadora inicia sesión en otro cliente
         op_client = Client()
         self.assertEqual(
-            self._login(op_client, "camila@veterinariapulso.cl", "ClaveFuerte99").status_code,
+            self._login(op_client, "camila@sensice.local", "ClaveFuerte99").status_code,
             302,
         )
         self.assertEqual(op_client.get("/dashboard/").status_code, 200)
@@ -217,7 +217,7 @@ class Step3AccountsAndRbacTests(SimpleTestCase):
         self.assertEqual(op_client.get("/dashboard/").status_code, 302)
 
         # Intento de re-login con cuenta desactivada muestra aviso CU02 Exc. 2
-        relogin = self._login(op_client, "camila@veterinariapulso.cl", "ClaveFuerte99")
+        relogin = self._login(op_client, "camila@sensice.local", "ClaveFuerte99")
         self.assertContains(relogin, "desactivada")
 
         # ADMIN no puede desactivarse a sí mismo
@@ -231,7 +231,7 @@ class Step3AccountsAndRbacTests(SimpleTestCase):
 
     def test_logout_requires_post_and_clears_session(self) -> None:
         client = Client()
-        self._login(client, "operador@veterinariapulso.cl", "Operador2026!")
+        self._login(client, "operador@sensice.local", "Operador2026!")
         self.assertEqual(client.get("/logout/").status_code, 405)
 
         res_logout = client.post("/logout/")

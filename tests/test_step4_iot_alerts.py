@@ -41,14 +41,14 @@ class Step4IotAndAlertsTests(SimpleTestCase):
 
         self.admin_id = self.user_repo.create_user(
             nombre="Dra. Andrea Valenzuela",
-            email="admin@veterinariapulso.cl",
+            email="admin@sensice.local",
             password_hash=hash_password("AdminSegura2026!"),
             rol="ADMIN",
             activo=True,
         )
         self.op_activo_id = self.user_repo.create_user(
             nombre="Operador Activo",
-            email="activo@veterinariapulso.cl",
+            email="activo@sensice.local",
             password_hash=hash_password("Operador2026!"),
             rol="OPERADOR",
             activo=True,
@@ -56,7 +56,7 @@ class Step4IotAndAlertsTests(SimpleTestCase):
         # Usuario inactivo NO debe recibir correos de alerta
         self.user_repo.create_user(
             nombre="Ex Operador",
-            email="inactivo@veterinariapulso.cl",
+            email="inactivo@sensice.local",
             password_hash=hash_password("Operador2026!"),
             rol="OPERADOR",
             activo=False,
@@ -66,7 +66,7 @@ class Step4IotAndAlertsTests(SimpleTestCase):
         self.equipo_id = self.equipo_repo.create_equipment(
             codigo_equipo="VET_COOLER_01",
             nombre="Refrigerador Principal",
-            ubicacion="Veterinaria Pulso - Maipú",
+            ubicacion="Área de Refrigeración Clínica",
             api_key_hash=hash_api_key(self.raw_api_key),
             temp_min=2.0,
             temp_max=8.0,
@@ -181,9 +181,9 @@ class Step4IotAndAlertsTests(SimpleTestCase):
 
         sent_recipients = set(mock_send.call_args.kwargs["recipients"])
         self.assertEqual(
-            sent_recipients, {"admin@veterinariapulso.cl", "activo@veterinariapulso.cl"}
+            sent_recipients, {"admin@sensice.local", "activo@sensice.local"}
         )
-        self.assertNotIn("inactivo@veterinariapulso.cl", sent_recipients)
+        self.assertNotIn("inactivo@sensice.local", sent_recipients)
 
         saved_inc = self.incidente_repo.find_by_id(r3["data"]["incidente"]["id"])
         self.assertEqual(saved_inc["estado"], "ACTIVO")
@@ -239,7 +239,7 @@ class Step4IotAndAlertsTests(SimpleTestCase):
         op_client = Client()
         op_client.post(
             "/login/",
-            {"email": "activo@veterinariapulso.cl", "password": "Operador2026!"},
+            {"email": "activo@sensice.local", "password": "Operador2026!"},
         )
         res_list = op_client.get("/api/v1/monitor/incidents/")
         self.assertEqual(res_list.status_code, 200)

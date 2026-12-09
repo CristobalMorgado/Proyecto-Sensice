@@ -28,14 +28,19 @@ class Step1FoundationTests(SimpleTestCase):
     def setUp(self) -> None:
         self.client = Client()
 
-    def test_status_page_returns_200_with_security_headers(self) -> None:
-        response = self.client.get("/sistema/")
+    def test_public_login_has_security_headers_and_status_requires_admin(self) -> None:
+        response = self.client.get("/login/")
         self.assertEqual(response.status_code, 200)
         self.assertIn("Content-Security-Policy", response)
         self.assertIn("script-src 'self'", response["Content-Security-Policy"])
         self.assertEqual(response["X-Frame-Options"], "DENY")
         self.assertEqual(response["X-Content-Type-Options"], "nosniff")
-        self.assertContains(response, "Veterinaria Pulso")
+        self.assertContains(response, "SensIce")
+
+        # /sistema/ debe estar protegido contra acceso anónimo (OWASP A01/A05)
+        status_resp = self.client.get("/sistema/")
+        self.assertEqual(status_resp.status_code, 302)
+        self.assertIn("/login/", status_resp["Location"])
 
     def test_health_api_returns_json_with_no_store_cache(self) -> None:
         response = self.client.get("/api/v1/health/")

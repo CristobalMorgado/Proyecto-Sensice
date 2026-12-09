@@ -63,10 +63,10 @@ def seed_database(
     lectura_repo = LecturaRepository(database=database)
 
     admin_name = os.getenv(
-        "SENSICE_INITIAL_ADMIN_NAME", "Dirección Médica Veterinaria Pulso"
+        "SENSICE_INITIAL_ADMIN_NAME", "Administrador SensIce"
     ).strip()
     admin_email = validate_email_format(
-        os.getenv("SENSICE_INITIAL_ADMIN_EMAIL", "admin@veterinariapulso.cl")
+        os.getenv("SENSICE_INITIAL_ADMIN_EMAIL", "admin@sensice.local")
     )
     env_password = os.getenv("SENSICE_INITIAL_ADMIN_PASSWORD", "").strip()
 
