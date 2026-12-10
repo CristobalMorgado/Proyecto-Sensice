@@ -162,6 +162,9 @@ SENSICE = {
     "LOGIN_MAX_ATTEMPTS": 5,
     "LOGIN_LOCKOUT_SECONDS": 300,
     "PASSWORD_RESET_TOKEN_MAX_AGE": 900,  # 15 minutos
+    "TWO_FACTOR_TTL_SECONDS": 60,  # 1 minuto estricto para ingresar el código de 6 dígitos
+    "TWO_FACTOR_MAX_ATTEMPTS": 3,
+    "TWO_FACTOR_RESEND_COOLDOWN_SECONDS": 20,
 }
 
 # Logging estructurado de seguridad y aplicación (OWASP A09)

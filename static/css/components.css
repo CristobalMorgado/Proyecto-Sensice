@@ -111,12 +111,14 @@
 }
 
 .btn--primary {
-    background-color: var(--ice-500);
+    background-color: #0284c7;
+    border-color: rgba(125, 211, 252, 0.28);
     color: #ffffff;
 }
 
 .btn--primary:hover:not(:disabled) {
-    background-color: var(--ice-400);
+    background-color: #0ea5e9;
+    border-color: rgba(125, 211, 252, 0.48);
     color: #ffffff;
 }
 
@@ -204,6 +206,16 @@
     margin: 0;
 }
 
+a.form-hint {
+    color: #7dd3fc;
+    font-weight: 500;
+}
+
+a.form-hint:hover {
+    color: #bae6fd;
+    text-decoration: underline;
+}
+
 .form-helper-right {
     display: flex;
     justify-content: flex-end;
@@ -271,6 +283,31 @@
     background-color: rgba(0, 168, 232, 0.12);
 }
 
+/* --- Verificación 2FA (Código OTP de 6 dígitos y cronómetro de 60s) --- */
+.otp-timer-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.35rem;
+}
+
+.otp-input {
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 1.55rem;
+    font-weight: 800;
+    letter-spacing: 0.45em;
+    padding-left: 1.25rem;
+}
+
+.otp-actions-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+}
+
 /* --- Alertas y mensajes --- */
 .alert-box {
     padding: 0.85rem 1rem;
@@ -329,18 +366,6 @@ form + .alert-box {
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-sm);
     font-size: 0.9rem;
-}
-
-.meta-row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem 1.5rem;
-    font-size: 0.875rem;
-    color: var(--text-secondary);
-}
-
-.meta-row strong {
-    color: var(--text-primary);
 }
 
 /* --- Contenedor con barra deslizadora para historiales extensos --- */

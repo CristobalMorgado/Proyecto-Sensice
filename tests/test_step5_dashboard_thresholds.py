@@ -15,7 +15,7 @@ from apps.accounts.repositories import UsuarioRepository
 from apps.inventory.repositories import InsumoRepository
 from apps.monitoring.repositories import EquipoRepository, LecturaRepository
 from core.security.hashing import generate_api_key, hash_api_key, hash_password
-from tests.fakes import FakeMongoDatabase
+from tests.fakes import FakeMongoDatabase, login_with_2fa
 
 
 class Step5DashboardAndThresholdsTests(SimpleTestCase):
@@ -98,7 +98,7 @@ class Step5DashboardAndThresholdsTests(SimpleTestCase):
         )
 
     def _login(self, client: Client, email: str, password: str) -> None:
-        res = client.post("/login/", {"email": email, "password": password})
+        res = login_with_2fa(client, email, password)
         self.assertEqual(res.status_code, 302)
 
     def test_dashboard_renders_local_chartjs_and_live_api_windows(self) -> None:

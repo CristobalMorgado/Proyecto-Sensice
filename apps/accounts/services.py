@@ -7,8 +7,12 @@ Servicios de dominio del módulo de cuentas (HU01 / RF01 / RF02 / CU01 / CU02):
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import logging
-from datetime import datetime
+import re
+import secrets
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from django.conf import settings
@@ -130,6 +134,256 @@ class AuthService:
         request.session.flush()
         request.sensice_user = None
         request._sensice_user_resolved = True
+
+
+def mask_email_address(email: str) -> str:
+    """Enmascara el correo destino para mostrarlo en la pantalla 2FA sin exponerlo completo."""
+    clean = (email or "").strip().lower()
+    if "@" not in clean:
+        return "***"
+    local, domain = clean.split("@", 1)
+    if len(local) <= 2:
+        masked_local = f"{local[0]}***" if local else "***"
+    else:
+        masked_local = f"{local[:2]}***{local[-1]}"
+    return f"{masked_local}@{domain}"
+
+
+class TwoFactorService:
+    """
+    Autenticación de Doble Factor (2FA) mediante código OTP de 6 dígitos vía SMTP:
+    - Generación CSPRNG (secrets.randbelow) y hash HMAC-SHA256 ligado a SECRET_KEY + usuario + nonce.
+    - Tiempo de vida estricto de 60 segundos (1 minuto), un solo uso y bloqueo al 3° intento fallido.
+    """
+
+    OTP_REGEX = re.compile(r"^\d{6}$")
+
+    def __init__(self, user_repo: UsuarioRepository | None = None) -> None:
+        self.user_repo = user_repo or UsuarioRepository()
+
+    @staticmethod
+    def _ensure_utc(dt: datetime | None) -> datetime | None:
+        if not isinstance(dt, datetime):
+            return None
+        if dt.tzinfo is None:
+            return dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+
+    @staticmethod
+    def _hash_otp(*, user_id: str, nonce: str, code: str) -> str:
+        secret = (settings.SECRET_KEY or "sensice-2fa-fallback").encode("utf-8")
+        message = f"sensice-2fa:{user_id}:{nonce}:{code}".encode("utf-8")
+        return hmac.new(secret, message, hashlib.sha256).hexdigest()
+
+    def issue_challenge(
+        self,
+        *,
+        user_id: str,
+        enforce_cooldown: bool = False,
+        client_ip: str = "",
+    ) -> dict[str, Any]:
+        """Genera un código de 6 dígitos, persiste su HMAC con TTL de 60s y lo envía por correo."""
+        user_doc = self.user_repo.find_by_id(user_id)
+        if not user_doc or not user_doc.get("activo", False):
+            raise AuthenticationError("La sesión de verificación no es válida. Inicia sesión nuevamente.")
+
+        now_utc = datetime.now(timezone.utc)
+        ttl_seconds = int(settings.SENSICE.get("TWO_FACTOR_TTL_SECONDS", 60))
+        cooldown_seconds = int(settings.SENSICE.get("TWO_FACTOR_RESEND_COOLDOWN_SECONDS", 20))
+
+        existing = user_doc.get("otp_2fa")
+        if enforce_cooldown:
+            last_sent_raw = (
+                existing.get("enviado_en")
+                if isinstance(existing, dict) and existing.get("enviado_en")
+                else user_doc.get("otp_2fa_last_sent_en")
+            )
+            sent_at = self._ensure_utc(last_sent_raw)
+            if sent_at is not None:
+                elapsed = (now_utc - sent_at).total_seconds()
+                if elapsed < cooldown_seconds:
+                    wait_left = max(1, int(cooldown_seconds - elapsed))
+                    raise DomainValidationError(
+                        f"Espera {wait_left} segundo(s) antes de solicitar un nuevo código."
+                    )
+
+        otp_code = f"{secrets.randbelow(1_000_000):06d}"
+        nonce = secrets.token_hex(16)
+        uid_str = str(user_doc["_id"])
+
+        clinic_name = settings.SENSICE["CLINIC_NAME"]
+        plain_body = (
+            f"Hola {user_doc['nombre']},\n\n"
+            f"Tu código de verificación de 6 dígitos para iniciar sesión en SensIce ({clinic_name}) es:\n\n"
+            f"    {otp_code}\n\n"
+            f"Este código expira en {ttl_seconds} segundos (1 minuto) y es de un solo uso.\n"
+            "Si no intentaste iniciar sesión, ignora este mensaje."
+        )
+        html_body = render_to_string(
+            "emails/login_2fa_code.html",
+            {
+                "nombre": user_doc["nombre"],
+                "clinic_name": clinic_name,
+                "otp_code": otp_code,
+                "ttl_seconds": ttl_seconds,
+            },
+        )
+
+        sent, _ = SmtpNotificationService.send_email(
+            recipients=[user_doc["email"]],
+            subject=f"[SensIce] Código de acceso: {otp_code}",
+            plain_body=plain_body,
+            html_body=html_body,
+        )
+        if not sent:
+            self.user_repo.clear_2fa_challenge(user_doc["_id"])
+            security_logger.error(
+                "Fallo despacho SMTP de código 2FA para user=%s ip=%s",
+                user_doc["email"],
+                client_ip,
+            )
+            raise AuthenticationError(
+                "No fue posible enviar el código de verificación a tu correo. Intenta nuevamente."
+            )
+
+        # Se calcula la ventana exacta de 60s al confirmar el envío SMTP (no antes)
+        sent_utc = datetime.now(timezone.utc)
+        expira_en = sent_utc + timedelta(seconds=ttl_seconds)
+        challenge_doc = {
+            "hash": self._hash_otp(user_id=uid_str, nonce=nonce, code=otp_code),
+            "nonce": nonce,
+            "expira_en": expira_en,
+            "enviado_en": sent_utc,
+            "intentos": 0,
+        }
+        self.user_repo.set_2fa_challenge(user_doc["_id"], challenge_doc)
+
+        security_logger.info(
+            "Código 2FA emitido y enviado por correo: user=%s ip=%s ttl=%ss",
+            user_doc["email"],
+            client_ip,
+            ttl_seconds,
+        )
+        return {
+            "nonce": nonce,
+            "masked_email": mask_email_address(user_doc["email"]),
+            "remaining_seconds": ttl_seconds,
+        }
+
+    def get_challenge_context(self, *, user_id: str, session_nonce: str) -> dict[str, Any] | None:
+        """Retorna correo enmascarado y segundos restantes del desafío pendiente, o None si el usuario no es válido."""
+        user_doc = self.user_repo.find_by_id(user_id)
+        if not user_doc or not user_doc.get("activo", False):
+            return None
+
+        masked = mask_email_address(user_doc["email"])
+        challenge = user_doc.get("otp_2fa")
+        if not isinstance(challenge, dict) or challenge.get("nonce") != session_nonce:
+            return {
+                "masked_email": masked,
+                "remaining_seconds": 0,
+            }
+
+        expira_en = self._ensure_utc(challenge.get("expira_en"))
+        now_utc = datetime.now(timezone.utc)
+        remaining = 0
+        if expira_en is not None and expira_en > now_utc:
+            remaining = int((expira_en - now_utc).total_seconds())
+
+        return {
+            "masked_email": masked,
+            "remaining_seconds": remaining,
+        }
+
+    def verify_challenge(
+        self,
+        *,
+        user_id: str,
+        session_nonce: str,
+        raw_code: str,
+        client_ip: str = "",
+    ) -> dict[str, Any]:
+        """Valida los 6 dígitos en tiempo constante dentro del minuto permitido."""
+        normalized_code = re.sub(r"[\s-]+", "", raw_code or "")
+        if not self.OTP_REGEX.match(normalized_code):
+            raise DomainValidationError("Ingresa un código numérico válido de 6 dígitos.")
+
+        user_doc = self.user_repo.find_by_id(user_id)
+        if not user_doc or not user_doc.get("activo", False):
+            raise AuthenticationError("La sesión de verificación expiró. Vuelve a iniciar sesión.")
+
+        challenge = user_doc.get("otp_2fa")
+        if not isinstance(challenge, dict) or challenge.get("nonce") != session_nonce:
+            raise AuthenticationError(
+                "No hay un código activo o ya expiró. Solicita un nuevo código."
+            )
+
+        now_utc = datetime.now(timezone.utc)
+        expira_en = self._ensure_utc(challenge.get("expira_en"))
+        if expira_en is None or now_utc > expira_en:
+            self.user_repo.clear_2fa_challenge(user_doc["_id"])
+            security_logger.warning(
+                "Código 2FA expirado (>60s) para user=%s ip=%s",
+                user_doc["email"],
+                client_ip,
+            )
+            raise DomainValidationError(
+                "El código expiró (superó el tiempo máximo de 1 minuto). Solicita un nuevo código."
+            )
+
+        max_attempts = int(settings.SENSICE.get("TWO_FACTOR_MAX_ATTEMPTS", 3))
+        intentos = int(challenge.get("intentos", 0))
+        if intentos >= max_attempts:
+            self.user_repo.clear_2fa_challenge(user_doc["_id"])
+            raise DomainValidationError(
+                "Código anulado por exceso de intentos. Solicita un nuevo código."
+            )
+
+        expected_hash = self._hash_otp(
+            user_id=str(user_doc["_id"]),
+            nonce=session_nonce,
+            code=normalized_code,
+        )
+        stored_hash = str(challenge.get("hash", ""))
+
+        if not hmac.compare_digest(expected_hash, stored_hash):
+            new_attempts = intentos + 1
+            if new_attempts >= max_attempts:
+                self.user_repo.clear_2fa_challenge(user_doc["_id"])
+                security_logger.warning(
+                    "Código 2FA invalidado tras %d intentos fallidos: user=%s ip=%s",
+                    new_attempts,
+                    user_doc["email"],
+                    client_ip,
+                )
+                raise DomainValidationError(
+                    "Código incorrecto. Se alcanzó el límite de 3 intentos; solicita un nuevo código."
+                )
+
+            updated_challenge = dict(challenge)
+            updated_challenge["intentos"] = new_attempts
+            self.user_repo.set_2fa_challenge(user_doc["_id"], updated_challenge)
+            remaining_tries = max_attempts - new_attempts
+            security_logger.warning(
+                "Intento 2FA fallido (%d/%d): user=%s ip=%s",
+                new_attempts,
+                max_attempts,
+                user_doc["email"],
+                client_ip,
+            )
+            raise DomainValidationError(
+                f"Código incorrecto. Te queda(n) {remaining_tries} intento(s) antes de que se anule."
+            )
+
+        # Éxito: invalidar código inmediatamente (Single-Use) y retornar usuario público
+        self.user_repo.clear_2fa_challenge(user_doc["_id"])
+        security_logger.info(
+            "Verificación 2FA exitosa: user=%s rol=%s ip=%s",
+            user_doc["email"],
+            user_doc["rol"],
+            client_ip,
+        )
+        return serialize_public_user(user_doc)
 
 
 class PasswordResetService:

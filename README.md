@@ -28,7 +28,7 @@ Sistema integral **Mobile-First** para la supervisión continua (24/7) de temper
 | **A03 — Inyección y XSS** | Validación estricta DRF + `assert_safe_mongo_payload` (bloqueo NoSQL `$ne`/`$gt`), renderizado DOM seguro (`textContent`, 0% `innerHTML`), saneamiento CSV contra fórmulas. |
 | **A04 — Diseño Seguro (Inmutabilidad)** | `AppendOnlyRepository` bloquea `update`/`delete` en `lecturas_termicas`; API `/api/v1/bitacora/` responde `405 Method Not Allowed` a mutaciones. |
 | **A05 — Configuración Segura** | `DEBUG=False`, cabeceras `CSP` (`script-src 'self'`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `.env` excluido de Git y Docker. |
-| **A07 — Autenticación** | Rate limiting anti fuerza bruta (5 intentos / 5 min), protección anti Open Redirect, tokens HMAC de recuperación de un solo uso (15 min), CSRF en formularios y APIs. |
+| **A07 — Autenticación** | **Doble factor (2FA) obligatorio** para `ADMIN` y `OPERADOR`: código OTP de 6 dígitos (CSPRNG) enviado por correo, guardado solo como hash **HMAC-SHA256**, válido **60 segundos**, de un solo uso y anulado al 3° intento fallido (reenvío con enfriamiento de 20 s). Además: rate limiting anti fuerza bruta (5 intentos / 5 min), protección anti Open Redirect, tokens HMAC de recuperación de un solo uso (15 min), CSRF en formularios y APIs. |
 
 ---
 

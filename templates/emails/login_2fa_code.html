@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<body style="font-family: 'Segoe UI', Arial, sans-serif; background-color: #0b1320; color: #f1f5f9; padding: 24px; margin: 0;">
+    <div style="max-width: 520px; margin: 0 auto; background-color: #111c2e; border: 1px solid #1e3a5f; border-radius: 12px; padding: 26px;">
+        <h2 style="margin-top: 0; color: #22d3ee; font-size: 20px;">SensIce — Código de Verificación</h2>
+        <p style="margin: 0 0 14px; color: #cbd5e1;">Hola <strong style="color: #f8fafc;">{{ nombre }}</strong>,</p>
+        <p style="margin: 0 0 20px; color: #cbd5e1; line-height: 1.55;">
+            Para completar tu inicio de sesión en <strong style="color: #f8fafc;">{{ clinic_name }}</strong>, ingresa el siguiente código de 6 dígitos:
+        </p>
+
+        <div style="text-align: center; margin: 22px 0; padding: 18px 16px; background-color: #07101d; border: 1px solid #38bdf8; border-radius: 10px;">
+            <span style="font-family: Consolas, Menlo, monospace; font-size: 32px; font-weight: 800; letter-spacing: 10px; color: #f8fafc;">
+                {{ otp_code }}
+            </span>
+        </div>
+
+        <p style="font-size: 13px; color: #fde68a; background-color: rgba(245, 158, 11, 0.14); border-left: 3px solid #f59e0b; padding: 10px 12px; margin: 0 0 14px;">
+            Este código es de un solo uso y expira en <strong>{{ ttl_seconds }} segundos (1 minuto)</strong>.
+        </p>
+        <p style="font-size: 12.5px; color: #94a3b8; margin: 0;">
+            Si no intentaste iniciar sesión, ignora este correo y cambia tu contraseña con el administrador.
+        </p>
+    </div>
+</body>
+</html>

@@ -13,6 +13,43 @@ import { ModalController, showToast } from "../core/ui.js";
 
 const POLL_INTERVAL_MS = 5000;
 const MIN_VISIBLE_POINTS = 5;
+const GAUGE_CIRCUMFERENCE = 163.36;
+
+/**
+ * Plugin Chart.js para pintar la franja sombreada de Zona Segura (temp_min a temp_max)
+ * sobre el fondo más claro de la Curva Térmica Cryo-Aurora.
+ */
+const cryoSafeZonePlugin = {
+    id: "cryoSafeZone",
+    beforeDatasetsDraw(chart, _args, pluginOptions) {
+        if (!pluginOptions || typeof pluginOptions.tempMin !== "number" || typeof pluginOptions.tempMax !== "number") {
+            return;
+        }
+        const { ctx, chartArea, scales } = chart;
+        if (!chartArea || !scales.y) return;
+
+        const yTop = Math.max(chartArea.top, Math.min(chartArea.bottom, scales.y.getPixelForValue(pluginOptions.tempMax)));
+        const yBottom = Math.max(chartArea.top, Math.min(chartArea.bottom, scales.y.getPixelForValue(pluginOptions.tempMin)));
+        const bandHeight = yBottom - yTop;
+        if (bandHeight <= 4) return;
+
+        ctx.save();
+        ctx.fillStyle = "rgba(16, 185, 129, 0.13)";
+        ctx.fillRect(chartArea.left, yTop, chartArea.right - chartArea.left, bandHeight);
+
+        if (bandHeight >= 22) {
+            ctx.fillStyle = "rgba(167, 243, 208, 0.85)";
+            ctx.font = "600 11.5px 'Segoe UI', system-ui, sans-serif";
+            ctx.textAlign = "left";
+            ctx.fillText(
+                `Zona Segura (${pluginOptions.tempMin.toFixed(1)} °C – ${pluginOptions.tempMax.toFixed(1)} °C)`,
+                chartArea.left + 10,
+                yTop + 15
+            );
+        }
+        ctx.restore();
+    },
+};
 
 function formatShortTime(isoString, includeDate = false) {
     if (!isoString) return "";
@@ -51,7 +88,11 @@ class LiveMonitorController {
         this.thresholdAuditText = document.getElementById("thresholdAuditText");
         this.preventiveNotice = document.getElementById("preventiveNotice");
         this.currentTempDisplay = document.getElementById("currentTempDisplay");
+        this.tempGaugeArc = document.getElementById("tempGaugeArc");
+        this.tempZoneHint = document.getElementById("tempZoneHint");
         this.powerStatusDisplay = document.getElementById("powerStatusDisplay");
+        this.powerBadgePill = document.getElementById("powerBadgePill");
+        this.powerSubHint = document.getElementById("powerSubHint");
         this.liveRefreshText = document.getElementById("liveRefreshText");
 
         this.kpiMinTemp = document.getElementById("kpiMinTemp");
@@ -172,35 +213,54 @@ class LiveMonitorController {
         const ctx = canvas.getContext("2d");
         this.chart = new window.Chart(ctx, {
             type: "line",
+            plugins: [cryoSafeZonePlugin],
             data: {
                 labels: [],
                 datasets: [
                     {
                         label: "Temperatura (°C)",
                         data: [],
-                        borderColor: "#00bbf9",
-                        backgroundColor: "rgba(0, 187, 249, 0.14)",
-                        borderWidth: 2.5,
-                        pointRadius: 3.5,
-                        pointHoverRadius: 6,
+                        borderColor: "#22d3ee",
+                        backgroundColor: (context) => {
+                            const { chart } = context;
+                            const { ctx: c, chartArea } = chart;
+                            if (!chartArea) return "rgba(34, 211, 238, 0.22)";
+                            const gradient = c.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+                            if (this.currentThemeKey === "critical") {
+                                gradient.addColorStop(0, "rgba(248, 113, 113, 0.38)");
+                                gradient.addColorStop(1, "rgba(239, 68, 68, 0.02)");
+                            } else if (this.currentThemeKey === "warn") {
+                                gradient.addColorStop(0, "rgba(251, 191, 36, 0.34)");
+                                gradient.addColorStop(1, "rgba(245, 158, 11, 0.02)");
+                            } else {
+                                gradient.addColorStop(0, "rgba(34, 211, 238, 0.38)");
+                                gradient.addColorStop(1, "rgba(6, 214, 160, 0.03)");
+                            }
+                            return gradient;
+                        },
+                        borderWidth: 2.8,
+                        pointRadius: 4,
+                        pointBorderWidth: 1.8,
+                        pointBorderColor: "#0f223b",
+                        pointHoverRadius: 6.5,
                         fill: true,
-                        tension: 0.3,
+                        tension: 0.32,
                     },
                     {
                         label: "Umbral Máx (°C)",
                         data: [],
-                        borderColor: "rgba(239, 68, 68, 0.78)",
-                        borderWidth: 1.5,
-                        borderDash: [6, 6],
+                        borderColor: "rgba(248, 113, 113, 0.85)",
+                        borderWidth: 1.6,
+                        borderDash: [6, 5],
                         pointRadius: 0,
                         fill: false,
                     },
                     {
                         label: "Umbral Mín (°C)",
                         data: [],
-                        borderColor: "rgba(92, 214, 255, 0.72)",
-                        borderWidth: 1.5,
-                        borderDash: [6, 6],
+                        borderColor: "rgba(125, 211, 252, 0.82)",
+                        borderWidth: 1.6,
+                        borderDash: [6, 5],
                         pointRadius: 0,
                         fill: false,
                     },
@@ -212,9 +272,13 @@ class LiveMonitorController {
                 animation: false,
                 interaction: { mode: "index", intersect: false },
                 plugins: {
+                    cryoSafeZone: {
+                        tempMin: 2.0,
+                        tempMax: 8.0,
+                    },
                     legend: {
                         labels: {
-                            color: "#cbd5e1",
+                            color: "#e2e8f0",
                             usePointStyle: true,
                             boxWidth: 8,
                         },
@@ -222,17 +286,17 @@ class LiveMonitorController {
                 },
                 scales: {
                     x: {
-                        ticks: { color: "#94a3b8", maxTicksLimit: 8 },
-                        grid: { color: "rgba(30, 58, 95, 0.35)" },
+                        ticks: { color: "#cbd5e1", maxTicksLimit: 8 },
+                        grid: { color: "rgba(148, 197, 255, 0.14)" },
                     },
                     y: {
                         suggestedMin: 0,
                         suggestedMax: 12,
                         ticks: {
-                            color: "#94a3b8",
+                            color: "#cbd5e1",
                             callback: (val) => `${val} °C`,
                         },
-                        grid: { color: "rgba(30, 58, 95, 0.45)" },
+                        grid: { color: "rgba(148, 197, 255, 0.16)" },
                     },
                 },
             },
@@ -281,11 +345,29 @@ class LiveMonitorController {
         this.statusBadge.className = `badge badge--${themeKey}`;
         this.statusBadge.textContent = labelMap[estado] || estado;
         this.currentTempDisplay.className = `monitor-temp monitor-temp--${themeKey}`;
+        if (this.tempGaugeArc) {
+            this.tempGaugeArc.setAttribute("class", `temp-gauge__arc temp-gauge__arc--${themeKey}`);
+        }
+        if (this.tempZoneHint) {
+            this.tempZoneHint.className = `monitor-readout__hint monitor-readout__hint--${themeKey}`;
+            this.tempZoneHint.textContent =
+                themeKey === "critical"
+                    ? "Desviación crítica activa"
+                    : themeKey === "warn"
+                    ? "1ra lectura fuera de umbral"
+                    : "Estable en zona segura";
+        }
         this.preventiveNotice.classList.toggle("is-hidden", estado !== "PREVENTIVO");
 
         if (ultima_lectura) {
             this.currentTempDisplay.textContent = `${ultima_lectura.temperatura.toFixed(1)} °C`;
             this.lastTimestamp.textContent = formatChileDateTime(ultima_lectura.timestamp);
+
+            if (this.tempGaugeArc) {
+                const gaugeRatio = Math.max(0.08, Math.min(1, ultima_lectura.temperatura / 13));
+                const dashOffset = (GAUGE_CIRCUMFERENCE * (1 - gaugeRatio)).toFixed(1);
+                this.tempGaugeArc.setAttribute("stroke-dashoffset", dashOffset);
+            }
 
             const isPowerCut = ultima_lectura.estado_energia === "CORTE_220V";
             this.powerStatusDisplay.className = isPowerCut
@@ -294,11 +376,30 @@ class LiveMonitorController {
             this.powerStatusDisplay.textContent = isPowerCut
                 ? "Batería Respaldo (CORTE 220V)"
                 : "Red Normal (220V)";
+            if (this.powerBadgePill) {
+                this.powerBadgePill.className = isPowerCut ? "badge badge--warn" : "badge badge--ok";
+                this.powerBadgePill.textContent = isPowerCut ? "BATERÍA" : "220V OK";
+            }
+            if (this.powerSubHint) {
+                this.powerSubHint.textContent = isPowerCut
+                    ? "Corte 220V detectado · Respaldo activo"
+                    : "Suministro eléctrico estable";
+            }
         } else {
             this.currentTempDisplay.textContent = "-- °C";
             this.lastTimestamp.textContent = "Sin lecturas aún";
+            if (this.tempGaugeArc) {
+                this.tempGaugeArc.setAttribute("stroke-dashoffset", "140");
+            }
             this.powerStatusDisplay.className = "power-indicator power-indicator--ok";
             this.powerStatusDisplay.textContent = "Esperando señal del sensor";
+            if (this.powerBadgePill) {
+                this.powerBadgePill.className = "badge badge--ice";
+                this.powerBadgePill.textContent = "EN ESPERA";
+            }
+            if (this.powerSubHint) {
+                this.powerSubHint.textContent = "A la espera del primer pulso";
+            }
         }
 
         this.kpiMinTemp.textContent = stats.min_temp !== null ? `${stats.min_temp.toFixed(1)} °C` : "-- °C";
@@ -368,24 +469,20 @@ class LiveMonitorController {
         const minLine = visibleSlice.map(() => equipo.temp_min);
 
         const lineColor =
-            themeKey === "critical" ? "#ef4444" : themeKey === "warn" ? "#f59e0b" : "#00bbf9";
-        const fillColor =
-            themeKey === "critical"
-                ? "rgba(239, 68, 68, 0.16)"
-                : themeKey === "warn"
-                ? "rgba(245, 158, 11, 0.15)"
-                : "rgba(0, 187, 249, 0.14)";
+            themeKey === "critical" ? "#f87171" : themeKey === "warn" ? "#fbbf24" : "#22d3ee";
 
         const pointColors = visibleSlice.map((item) => {
             if (item.evento === "CRITICO") return "#ef4444";
             if (item.evento === "PREVENTIVO") return "#f59e0b";
-            return "#00bbf9";
+            return "#22d3ee";
         });
+
+        this.chart.options.plugins.cryoSafeZone.tempMin = Number(equipo.temp_min);
+        this.chart.options.plugins.cryoSafeZone.tempMax = Number(equipo.temp_max);
 
         this.chart.data.labels = labels;
         this.chart.data.datasets[0].data = values;
         this.chart.data.datasets[0].borderColor = lineColor;
-        this.chart.data.datasets[0].backgroundColor = fillColor;
         this.chart.data.datasets[0].pointBackgroundColor = pointColors;
         this.chart.data.datasets[1].data = maxLine;
         this.chart.data.datasets[2].data = minLine;

@@ -36,7 +36,12 @@ class SecurityHeadersMiddleware:
         response.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         response.setdefault("Cross-Origin-Opener-Policy", "same-origin")
 
-        if request.path.startswith("/api/") or request.session.get("sensice_user_id"):
+        if (
+            request.path.startswith("/api/")
+            or request.path.startswith("/login/")
+            or request.session.get("sensice_user_id")
+            or request.session.get("sensice_2fa_user_id")
+        ):
             response["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
             response["Pragma"] = "no-cache"
 

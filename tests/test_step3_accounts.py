@@ -6,6 +6,8 @@ gestión de operadores (HU01/CU01), CSRF, Open Redirect y recuperación de contr
 from __future__ import annotations
 
 import json
+import re
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 from django.test import Client, SimpleTestCase
@@ -15,7 +17,7 @@ from apps.accounts.services import PasswordResetService
 from core.exceptions import DomainValidationError
 from core.security.hashing import hash_password, verify_password
 from core.security.rate_limit import login_rate_limiter
-from tests.fakes import FakeMongoDatabase
+from tests.fakes import FakeMongoDatabase, login_with_2fa
 
 
 class Step3AccountsAndRbacTests(SimpleTestCase):
@@ -49,10 +51,7 @@ class Step3AccountsAndRbacTests(SimpleTestCase):
         )
 
     def _login(self, client: Client, email: str, password: str, next_url: str = ""):
-        data = {"email": email, "password": password}
-        if next_url:
-            data["next"] = next_url
-        return client.post("/login/", data)
+        return login_with_2fa(client, email, password, next_url=next_url)
 
     def test_anonymous_redirects_to_login_and_api_denied(self) -> None:
         client = Client()
@@ -126,13 +125,11 @@ class Step3AccountsAndRbacTests(SimpleTestCase):
         login_page = admin_client.get("/login/")
         csrf_token = login_page.cookies["sensice_csrftoken"].value
 
-        res_login = admin_client.post(
-            "/login/",
-            {
-                "email": "admin@sensice.local",
-                "password": "AdminSegura2026!",
-                "csrfmiddlewaretoken": csrf_token,
-            },
+        res_login = login_with_2fa(
+            admin_client,
+            "admin@sensice.local",
+            "AdminSegura2026!",
+            csrf_token=csrf_token,
         )
         self.assertEqual(res_login.status_code, 302)
 
@@ -261,3 +258,130 @@ class Step3AccountsAndRbacTests(SimpleTestCase):
         # Reutilizar el mismo token falla automáticamente (single-use)
         with self.assertRaises(DomainValidationError):
             service.verify_token(token)
+
+    def test_2fa_blocks_dashboard_bypass_until_6_digit_code_verified_and_is_single_use(self) -> None:
+        client = Client()
+        captured: list[str] = []
+
+        def _capture_email(*, recipients, subject, plain_body, html_body=None, **kwargs):
+            m = re.search(r"\b(\d{6})\b", plain_body)
+            if m:
+                captured.append(m.group(1))
+            return True, 1
+
+        with patch(
+            "core.notifications.smtp_service.SmtpNotificationService.send_email",
+            side_effect=_capture_email,
+        ):
+            step1 = client.post(
+                "/login/",
+                {"email": "admin@sensice.local", "password": "AdminSegura2026!"},
+            )
+
+        self.assertEqual(step1.status_code, 302)
+        self.assertEqual(step1["Location"], "/login/verificar-codigo/")
+        self.assertEqual(len(captured), 1)
+        otp_code = captured[0]
+
+        # En BD jamás se guarda el código de 6 dígitos en texto plano
+        stored_admin = self.user_repo.find_by_id(self.admin_id)
+        self.assertIsNotNone(stored_admin["otp_2fa"])
+        self.assertNotEqual(stored_admin["otp_2fa"]["hash"], otp_code)
+        self.assertEqual(len(stored_admin["otp_2fa"]["hash"]), 64)
+
+        # Anti 2FA-Bypass: antes de ingresar los 6 dígitos, /dashboard/ y API siguen bloqueados
+        bypass_dash = client.get("/dashboard/")
+        self.assertEqual(bypass_dash.status_code, 302)
+        self.assertIn("/login/", bypass_dash["Location"])
+        self.assertEqual(client.get("/api/v1/operadores/").status_code, 403)
+
+        # Pantalla 2FA renderiza correo enmascarado y cronómetro
+        verify_page = client.get("/login/verificar-codigo/")
+        self.assertEqual(verify_page.status_code, 200)
+        self.assertContains(verify_page, "ad***n@sensice.local")
+        self.assertContains(verify_page, "otpCountdownText")
+
+        # Ingresar los 6 dígitos correctos completa la sesión e invalida el OTP (Single-Use)
+        step2 = client.post("/login/verificar-codigo/", {"otp_code": otp_code})
+        self.assertEqual(step2.status_code, 302)
+        self.assertEqual(step2["Location"], "/dashboard/")
+        self.assertEqual(client.get("/dashboard/").status_code, 200)
+        self.assertIsNone(self.user_repo.find_by_id(self.admin_id)["otp_2fa"])
+
+    def test_2fa_code_expires_strictly_after_60_seconds(self) -> None:
+        client = Client()
+        captured: list[str] = []
+
+        def _capture_email(*, recipients, subject, plain_body, html_body=None, **kwargs):
+            m = re.search(r"\b(\d{6})\b", plain_body)
+            if m:
+                captured.append(m.group(1))
+            return True, 1
+
+        with patch(
+            "core.notifications.smtp_service.SmtpNotificationService.send_email",
+            side_effect=_capture_email,
+        ):
+            client.post("/login/", {"email": "operador@sensice.local", "password": "Operador2026!"})
+
+        otp_code = captured[0]
+
+        # Simular que transcurrieron 61 segundos (> 1 minuto)
+        user_doc = self.user_repo.find_by_id(self.operador_id)
+        expired_challenge = dict(user_doc["otp_2fa"])
+        expired_challenge["expira_en"] = datetime.now(timezone.utc) - timedelta(seconds=1)
+        self.user_repo.set_2fa_challenge(self.operador_id, expired_challenge)
+
+        expired_res = client.post("/login/verificar-codigo/", {"otp_code": otp_code})
+        self.assertEqual(expired_res.status_code, 200)
+        self.assertContains(expired_res, "superó el tiempo máximo de 1 minuto")
+        self.assertEqual(client.get("/dashboard/").status_code, 302)
+
+    def test_2fa_locks_out_after_three_wrong_attempts_and_allows_resend_after_cooldown(self) -> None:
+        client = Client()
+        captured: list[str] = []
+
+        def _capture_email(*, recipients, subject, plain_body, html_body=None, **kwargs):
+            m = re.search(r"\b(\d{6})\b", plain_body)
+            if m:
+                captured.append(m.group(1))
+            return True, 1
+
+        with patch(
+            "core.notifications.smtp_service.SmtpNotificationService.send_email",
+            side_effect=_capture_email,
+        ):
+            client.post("/login/", {"email": "admin@sensice.local", "password": "AdminSegura2026!"})
+
+        real_code = captured[0]
+        wrong_code = "000000" if real_code != "000000" else "999999"
+
+        # 3 intentos erróneos anulan el código activo
+        for attempt in range(1, 4):
+            res = client.post("/login/verificar-codigo/", {"otp_code": wrong_code})
+            self.assertEqual(res.status_code, 200)
+
+        self.assertIsNone(self.user_repo.find_by_id(self.admin_id)["otp_2fa"])
+
+        # Incluso ingresando el código original al 4° intento ya no es aceptado
+        fourth = client.post("/login/verificar-codigo/", {"otp_code": real_code})
+        self.assertEqual(fourth.status_code, 302)
+
+        # Nuevo login + prueba de reenvío de código fresco tras enfriamiento
+        with patch(
+            "core.notifications.smtp_service.SmtpNotificationService.send_email",
+            side_effect=_capture_email,
+        ):
+            client.post("/login/", {"email": "admin@sensice.local", "password": "AdminSegura2026!"})
+            user_doc = self.user_repo.find_by_id(self.admin_id)
+            ch = dict(user_doc["otp_2fa"])
+            ch["enviado_en"] = datetime.now(timezone.utc) - timedelta(seconds=25)
+            self.user_repo.set_2fa_challenge(self.admin_id, ch)
+
+            resend_res = client.post("/login/reenviar-codigo/")
+            self.assertEqual(resend_res.status_code, 302)
+
+        newest_code = captured[-1]
+        ok_res = client.post("/login/verificar-codigo/", {"otp_code": newest_code})
+        self.assertEqual(ok_res.status_code, 302)
+        self.assertEqual(ok_res["Location"], "/dashboard/")

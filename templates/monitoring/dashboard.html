@@ -4,14 +4,14 @@
 {% block title %}Monitor en Vivo | SensIce{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=3">
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=9">
 {% endblock %}
 
 {% block app_content %}
 <!-- BANNERS DE EMERGENCIA EN VIVO -->
 <section id="emergencyContainer" class="emergency-stack is-hidden" aria-live="assertive"></section>
 
-<!-- TARJETA PRINCIPAL DEL EQUIPO MONITOREADO -->
+<!-- PLANO 1: TARJETA HERO CRYO-AURORA DEL EQUIPO MONITOREADO -->
 <section id="monitorHeroCard" class="card monitor-hero card--ok" data-user-role="{{ SENSICE_CURRENT_USER.rol }}">
     <div class="monitor-hero__grid">
         <div class="monitor-hero__identity">
@@ -23,9 +23,13 @@
 
             <p id="equipmentLocation" class="card__subtitle">{{ SENSICE_CLINIC_NAME }}</p>
 
-            <div class="meta-row">
-                <span>Última lectura: <strong id="lastTimestamp">--</strong></span>
-                <span>Umbral activo: <strong id="activeRangeText">2.0 °C a 8.0 °C</strong></span>
+            <div class="monitor-meta-pills">
+                <span class="monitor-meta-pill">
+                    Última lectura: <strong id="lastTimestamp">--</strong>
+                </span>
+                <span class="monitor-meta-pill monitor-meta-pill--accent">
+                    Rango seguro: <strong id="activeRangeText">2.0 °C a 8.0 °C</strong>
+                </span>
                 <span id="thresholdAuditText" class="form-hint"></span>
             </div>
 
@@ -35,47 +39,81 @@
         </div>
 
         <div class="monitor-readout">
-            <div class="monitor-readout__block">
-                <span class="monitor-readout__label">Temperatura Actual</span>
-                <span id="currentTempDisplay" class="monitor-temp monitor-temp--ok">-- °C</span>
+            <!-- Sub-tarjeta 1: Medidor Circular Térmico (Gauge) -->
+            <div class="monitor-readout__card monitor-readout__card--temp">
+                <div class="temp-gauge" aria-hidden="true">
+                    <svg class="temp-gauge__svg" viewBox="0 0 64 64">
+                        <circle class="temp-gauge__track" cx="32" cy="32" r="26"></circle>
+                        <circle id="tempGaugeArc" class="temp-gauge__arc temp-gauge__arc--ok" cx="32" cy="32" r="26" stroke-dasharray="163.36" stroke-dashoffset="105"></circle>
+                    </svg>
+                    <span class="temp-gauge__unit">°C</span>
+                </div>
+
+                <div class="monitor-readout__block">
+                    <span class="monitor-readout__label">Temperatura Actual</span>
+                    <span id="currentTempDisplay" class="monitor-temp monitor-temp--ok">-- °C</span>
+                    <span id="tempZoneHint" class="monitor-readout__hint monitor-readout__hint--ok">Monitoreo activo</span>
+                </div>
             </div>
 
-            <div class="monitor-readout__block">
-                <span class="monitor-readout__label">Suministro Eléctrico</span>
-                <span id="powerStatusDisplay" class="power-indicator power-indicator--ok">
-                    Red Normal (220V)
-                </span>
+            <!-- Sub-tarjeta 2: Suministro Eléctrico -->
+            <div class="monitor-readout__card monitor-readout__card--power">
+                <div class="monitor-readout__card-head">
+                    <span class="monitor-readout__label">Energía</span>
+                    <span id="powerBadgePill" class="badge badge--ok">220V OK</span>
+                </div>
+
+                <div class="monitor-readout__block">
+                    <span id="powerStatusDisplay" class="power-indicator power-indicator--ok">
+                        Red Normal (220V)
+                    </span>
+                    <span id="powerSubHint" class="monitor-readout__hint">Respaldo de batería listo</span>
+                </div>
             </div>
         </div>
     </div>
 </section>
 
-<!-- MINI-KPIS DE LA VENTANA TEMPORAL -->
+<!-- PLANO 2: KPIs DE LA VENTANA CON MICRO-ACENTOS CRYO-AURORA -->
 <section class="kpi-strip" aria-label="Resumen térmico de la ventana seleccionada">
-    <article class="kpi-tile kpi-tile--ice">
-        <span class="kpi-tile__label">Mínima (Ventana)</span>
+    <article class="kpi-tile kpi-tile--cryo-min">
+        <div class="kpi-tile__top">
+            <span class="kpi-tile__label">Mínima (Ventana)</span>
+            <span class="kpi-tile__icon kpi-tile__icon--min" aria-hidden="true">↓</span>
+        </div>
         <span id="kpiMinTemp" class="kpi-tile__value">-- °C</span>
     </article>
-    <article class="kpi-tile kpi-tile--ok">
-        <span class="kpi-tile__label">Promedio</span>
+    <article class="kpi-tile kpi-tile--cryo-avg">
+        <div class="kpi-tile__top">
+            <span class="kpi-tile__label">Promedio Térmico</span>
+            <span class="kpi-tile__icon kpi-tile__icon--avg" aria-hidden="true">≈</span>
+        </div>
         <span id="kpiAvgTemp" class="kpi-tile__value">-- °C</span>
     </article>
-    <article class="kpi-tile kpi-tile--warn">
-        <span class="kpi-tile__label">Máxima (Ventana)</span>
+    <article class="kpi-tile kpi-tile--cryo-max">
+        <div class="kpi-tile__top">
+            <span class="kpi-tile__label">Máxima (Ventana)</span>
+            <span class="kpi-tile__icon kpi-tile__icon--max" aria-hidden="true">↑</span>
+        </div>
         <span id="kpiMaxTemp" class="kpi-tile__value">-- °C</span>
     </article>
-    <article class="kpi-tile kpi-tile--ice">
-        <span class="kpi-tile__label">Insumos en Resguardo</span>
+    <article class="kpi-tile kpi-tile--cryo-stock">
+        <div class="kpi-tile__top">
+            <span class="kpi-tile__label">Insumos en Resguardo</span>
+            <span class="kpi-tile__icon kpi-tile__icon--stock" aria-hidden="true">✚</span>
+        </div>
         <span id="kpiInsumosCount" class="kpi-tile__value">--</span>
     </article>
 </section>
 
-<!-- GRÁFICO LINEAL EN TIEMPO REAL -->
-<section class="card">
+<!-- PLANO 3: CURVA TÉRMICA EN TIEMPO REAL (SUPERFICIE MÁS CLARA Y ZONA SEGURA SOMBREADA) -->
+<section class="card monitor-chart-card">
     <div class="chart-toolbar">
         <div>
-            <h2 class="card__title">Historial Térmico en Tiempo Real</h2>
-            <p class="card__subtitle">Actualización automática sin recargar la página · Líneas punteadas indican umbral mínimo y máximo.</p>
+            <h2 class="card__title">Curva Térmica en Tiempo Real</h2>
+            <p class="card__subtitle">
+                La franja sombreada central destaca la <strong class="chart-safe-highlight">Zona Segura de Cadena de Frío</strong> · Actualización automática cada 5 s.
+            </p>
         </div>
 
         <div class="btn-group">
@@ -83,15 +121,17 @@
             <button type="button" class="btn btn--secondary btn--sm" data-window="24h" aria-pressed="false">24 Horas</button>
             <button type="button" class="btn btn--secondary btn--sm" data-window="7d" aria-pressed="false">7 Días</button>
             <button type="button" id="btnToggleChartSize" class="btn btn--secondary btn--sm" aria-pressed="false">Ampliar</button>
-            <span id="liveRefreshPill" class="live-pill">
+            <span id="liveRefreshPill" class="live-pill live-pill--aurora">
                 <span class="live-pill__dot" aria-hidden="true"></span>
                 <span id="liveRefreshText">En vivo</span>
             </span>
         </div>
     </div>
 
-    <div id="chartWrapper" class="chart-wrapper">
-        <canvas id="liveTemperatureChart" aria-label="Gráfico de temperatura del refrigerador"></canvas>
+    <div class="monitor-chart-stage">
+        <div id="chartWrapper" class="chart-wrapper">
+            <canvas id="liveTemperatureChart" aria-label="Gráfico de temperatura del refrigerador"></canvas>
+        </div>
     </div>
 
     <!-- Barra deslizadora de horario y controles de zoom del gráfico -->
@@ -180,6 +220,6 @@
 {% endblock %}
 
 {% block page_js %}
-<script src="{% static 'vendor/chart.umd.min.js' %}?v=5"></script>
-<script type="module" src="{% static 'js/pages/monitor.js' %}?v=5"></script>
+<script src="{% static 'vendor/chart.umd.min.js' %}?v=6"></script>
+<script type="module" src="{% static 'js/pages/monitor.js' %}?v=6"></script>
 {% endblock %}

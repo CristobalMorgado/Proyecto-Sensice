@@ -13,7 +13,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.serializers import OperatorCreateSerializer, OperatorUpdateSerializer
-from apps.accounts.services import AuthService, OperatorService, PasswordResetService
+from apps.accounts.services import (
+    AuthService,
+    OperatorService,
+    PasswordResetService,
+    TwoFactorService,
+)
 from core.exceptions import AuthenticationError, DomainValidationError
 from core.security.permissions import (
     IsSensIceAdmin,
@@ -55,15 +60,27 @@ def login_view(request: HttpRequest) -> HttpResponse:
     if request.method == "POST":
         submitted_email = (request.POST.get("email") or "").strip().lower()
         raw_password = request.POST.get("password") or ""
-        service = AuthService()
+        auth_service = AuthService()
+        two_factor_service = TwoFactorService()
+        client_ip = get_client_ip(request)
         try:
-            user = service.authenticate(
+            user = auth_service.authenticate(
                 email=submitted_email,
                 password=raw_password,
-                client_ip=get_client_ip(request),
+                client_ip=client_ip,
             )
-            service.start_session(request, user)
-            return redirect(_safe_next_url(request, next_url))
+            challenge_info = two_factor_service.issue_challenge(
+                user_id=user["id"],
+                enforce_cooldown=False,
+                client_ip=client_ip,
+            )
+            # Pre-sesión restringida (NO autentica aún en el sistema — mitiga 2FA Bypass OWASP A07)
+            safe_next = _safe_next_url(request, next_url)
+            request.session.flush()
+            request.session["sensice_2fa_user_id"] = user["id"]
+            request.session["sensice_2fa_nonce"] = challenge_info["nonce"]
+            request.session["sensice_2fa_next"] = safe_next
+            return redirect("login_verify_2fa")
         except AuthenticationError as exc:
             error_message = exc.message
 
@@ -77,6 +94,103 @@ def login_view(request: HttpRequest) -> HttpResponse:
             "next_url": next_url,
         },
     )
+
+
+@require_http_methods(["GET", "POST"])
+def login_verify_2fa_view(request: HttpRequest) -> HttpResponse:
+    """Paso 2 del inicio de sesión: validación del código de 6 dígitos en menos de 1 minuto."""
+    if resolve_authenticated_user(request):
+        return redirect("dashboard")
+
+    pending_user_id = request.session.get("sensice_2fa_user_id")
+    pending_nonce = request.session.get("sensice_2fa_nonce")
+    pending_next = request.session.get("sensice_2fa_next") or "/dashboard/"
+
+    if not pending_user_id or not pending_nonce:
+        return redirect("login")
+
+    two_factor_service = TwoFactorService()
+    error_message: str | None = None
+
+    if request.method == "POST":
+        raw_code = request.POST.get("otp_code") or ""
+        try:
+            public_user = two_factor_service.verify_challenge(
+                user_id=pending_user_id,
+                session_nonce=pending_nonce,
+                raw_code=raw_code,
+                client_ip=get_client_ip(request),
+            )
+            target_url = _safe_next_url(request, pending_next)
+            AuthService.start_session(request, public_user)
+            return redirect(target_url)
+        except DomainValidationError as exc:
+            error_message = exc.message
+        except AuthenticationError as exc:
+            request.session.flush()
+            messages.error(request, exc.message)
+            return redirect("login")
+
+    ctx = two_factor_service.get_challenge_context(
+        user_id=pending_user_id,
+        session_nonce=pending_nonce,
+    )
+    if ctx is None:
+        request.session.flush()
+        return redirect("login")
+
+    return render(
+        request,
+        "accounts/login_verify_2fa.html",
+        {
+            "page_title": "Verificación en Dos Pasos — SensIce",
+            "masked_email": ctx["masked_email"],
+            "remaining_seconds": ctx["remaining_seconds"],
+            "error_message": error_message,
+        },
+    )
+
+
+@require_POST
+def login_resend_2fa_view(request: HttpRequest) -> HttpResponse:
+    """Emite un nuevo código de 6 dígitos con temporizador fresco de 60s y enfriamiento anti-spam."""
+    if resolve_authenticated_user(request):
+        return redirect("dashboard")
+
+    pending_user_id = request.session.get("sensice_2fa_user_id")
+    if not pending_user_id:
+        return redirect("login")
+
+    two_factor_service = TwoFactorService()
+    try:
+        info = two_factor_service.issue_challenge(
+            user_id=pending_user_id,
+            enforce_cooldown=True,
+            client_ip=get_client_ip(request),
+        )
+        request.session["sensice_2fa_nonce"] = info["nonce"]
+        messages.success(
+            request,
+            "Se envió un nuevo código de 6 dígitos a tu correo (válido por 60 segundos).",
+        )
+    except DomainValidationError as exc:
+        messages.warning(request, exc.message)
+    except AuthenticationError as exc:
+        request.session.flush()
+        messages.error(request, exc.message)
+        return redirect("login")
+
+    return redirect("login_verify_2fa")
+
+
+@require_POST
+def login_cancel_2fa_view(request: HttpRequest) -> HttpResponse:
+    """Cancela la verificación pendiente, limpia el desafío OTP y regresa al login."""
+    pending_user_id = request.session.get("sensice_2fa_user_id")
+    if pending_user_id:
+        TwoFactorService().user_repo.clear_2fa_challenge(pending_user_id)
+    request.session.flush()
+    return redirect("login")
 
 
 @require_POST

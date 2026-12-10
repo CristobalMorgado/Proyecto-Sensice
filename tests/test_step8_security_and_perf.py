@@ -25,7 +25,7 @@ from apps.monitoring.repositories import (
 )
 from core.security.hashing import generate_api_key, hash_api_key, hash_password
 from core.security.rate_limit import login_rate_limiter
-from tests.fakes import FakeMongoDatabase
+from tests.fakes import FakeMongoDatabase, login_with_2fa
 
 
 class Step8SecurityAndPerformanceTests(SimpleTestCase):
@@ -83,7 +83,7 @@ class Step8SecurityAndPerformanceTests(SimpleTestCase):
             )
 
     def _login(self, client: Client, email: str, password: str):
-        return client.post("/login/", {"email": email, "password": password})
+        return login_with_2fa(client, email, password)
 
     def test_owasp_a01_strict_access_control_matrix(self) -> None:
         """A01: Anónimos bloqueados en todas las vistas/APIs y OPERADOR bloqueado de módulos ADMIN."""
@@ -130,17 +130,15 @@ class Step8SecurityAndPerformanceTests(SimpleTestCase):
         client = Client()
         self._login(client, "admin@sensice.local", "AdminSegura2026!")
 
-        # Intento de inyección NoSQL vía API de inventario (con CSRF válido)
+        # Intento de inyección NoSQL vía API de inventario (con CSRF + 2FA válidos)
         csrf_client = Client(enforce_csrf_checks=True)
         csrf_client.get("/login/")
         login_csrf = csrf_client.cookies["sensice_csrftoken"].value
-        login_res = csrf_client.post(
-            "/login/",
-            {
-                "email": "admin@sensice.local",
-                "password": "AdminSegura2026!",
-                "csrfmiddlewaretoken": login_csrf,
-            },
+        login_res = login_with_2fa(
+            csrf_client,
+            "admin@sensice.local",
+            "AdminSegura2026!",
+            csrf_token=login_csrf,
         )
         self.assertEqual(login_res.status_code, 302)
         csrf_client.get("/inventario/")
@@ -185,14 +183,12 @@ class Step8SecurityAndPerformanceTests(SimpleTestCase):
         """A04/A05/A07: Cabeceras seguras estrictas, bloqueo Open Redirect y bitácora solo lectura."""
         anon = Client()
 
-        # Open Redirect bloqueado en login (?next=https://evil.example)
-        res = anon.post(
-            "/login/",
-            {
-                "email": "admin@sensice.local",
-                "password": "AdminSegura2026!",
-                "next": "https://evil.example/phishing",
-            },
+        # Open Redirect bloqueado tras completar login + 2FA (?next=https://evil.example)
+        res = login_with_2fa(
+            anon,
+            "admin@sensice.local",
+            "AdminSegura2026!",
+            next_url="https://evil.example/phishing",
         )
         self.assertEqual(res.status_code, 302)
         self.assertEqual(res["Location"], "/dashboard/")

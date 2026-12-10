@@ -7,7 +7,9 @@ from __future__ import annotations
 
 from copy import deepcopy
 from dataclasses import dataclass
+import re
 from typing import Any
+from unittest.mock import patch
 
 from bson import ObjectId
 from pymongo import DESCENDING
@@ -157,3 +159,49 @@ class FakeMongoDatabase:
                 self.validators[col_name] = kwargs["validator"]
             return {"ok": 1.0}
         return {"ok": 1.0}
+
+
+def login_with_2fa(
+    client: Any,
+    email: str,
+    password: str,
+    *,
+    next_url: str = "",
+    csrf_token: str | None = None,
+):
+    """
+    Ejecuta el flujo completo de autenticación en 2 pasos (contraseña + código OTP de 6 dígitos)
+    interceptando el correo en memoria para no disparar tráfico SMTP real durante las pruebas.
+    """
+    captured_codes: list[str] = []
+
+    def _capture_otp_email(*, recipients, subject, plain_body, html_body=None, **kwargs):
+        match = re.search(r"\b(\d{6})\b", plain_body)
+        if match:
+            captured_codes.append(match.group(1))
+        return True, 1
+
+    payload: dict[str, str] = {"email": email, "password": password}
+    if next_url:
+        payload["next"] = next_url
+    if csrf_token:
+        payload["csrfmiddlewaretoken"] = csrf_token
+
+    with patch(
+        "core.notifications.smtp_service.SmtpNotificationService.send_email",
+        side_effect=_capture_otp_email,
+    ):
+        step1_res = client.post("/login/", payload)
+
+    if step1_res.status_code != 302 or "/login/verificar-codigo/" not in step1_res["Location"]:
+        return step1_res
+
+    if not captured_codes:
+        raise AssertionError("No se emitió ningún código OTP de 6 dígitos tras validar credenciales.")
+
+    otp_payload: dict[str, str] = {"otp_code": captured_codes[-1]}
+    if csrf_token:
+        client.get("/login/verificar-codigo/")
+        otp_payload["csrfmiddlewaretoken"] = client.cookies["sensice_csrftoken"].value
+
+    return client.post("/login/verificar-codigo/", otp_payload)

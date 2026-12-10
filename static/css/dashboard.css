@@ -68,35 +68,114 @@
     gap: 0.5rem;
 }
 
-/* --- Tarjeta Hero de Estado Térmico --- */
+/* --- Plano 1: Tarjeta Hero Cryo-Aurora de Estado Térmico --- */
 .monitor-hero {
-    border-width: 2px;
-    transition: border-color 220ms ease;
+    position: relative;
+    overflow: hidden;
+    padding: 1rem 1.15rem;
+    border-width: 1px;
+    border-left-width: 1px;
+    transition: border-color 250ms ease, background 250ms ease, box-shadow 250ms ease;
+}
+
+.monitor-hero::before {
+    content: "";
+    position: absolute;
+    top: -5rem;
+    right: -5rem;
+    width: 18rem;
+    height: 18rem;
+    border-radius: 50%;
+    filter: blur(55px);
+    opacity: 0.26;
+    pointer-events: none;
+    transition: background-color 350ms ease;
+}
+
+.monitor-hero.card--ok {
+    background: linear-gradient(135deg, #0f2b4c 0%, #0d223d 55%, #0b2938 100%);
+    border-color: rgba(34, 211, 238, 0.55);
+    box-shadow: 0 14px 32px rgba(4, 10, 20, 0.42), inset 0 1px 0 rgba(125, 211, 252, 0.16);
+}
+
+.monitor-hero.card--ok::before {
+    background-color: #06d6a0;
+}
+
+.monitor-hero.card--warn {
+    background: linear-gradient(135deg, #2f2517 0%, #17243b 62%, #121e31 100%);
+    border-color: rgba(245, 158, 11, 0.65);
+    box-shadow: 0 14px 32px rgba(4, 10, 20, 0.42);
+}
+
+.monitor-hero.card--warn::before {
+    background-color: #f59e0b;
+}
+
+.monitor-hero.card--critical {
+    background: linear-gradient(135deg, #3b1621 0%, #1a1d36 62%, #131c30 100%);
+    border-color: rgba(239, 68, 68, 0.72);
+    box-shadow: 0 14px 34px rgba(24, 6, 12, 0.5);
+}
+
+.monitor-hero.card--critical::before {
+    background-color: #ef4444;
 }
 
 .monitor-hero__grid {
+    position: relative;
+    z-index: 1;
     display: flex;
     flex-direction: column;
-    gap: 1.25rem;
+    gap: 0.95rem;
 }
 
 .monitor-hero__identity {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: 0.42rem;
 }
 
 .monitor-hero__title-row {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.6rem;
+    gap: 0.55rem;
 }
 
 .monitor-hero__title {
     margin: 0;
-    font-size: 1.25rem;
+    font-size: 1.2rem;
     font-weight: 800;
+    color: #f8fafc;
+}
+
+.monitor-meta-pills {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    margin-top: 0.05rem;
+}
+
+.monitor-meta-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.24rem 0.62rem;
+    border-radius: var(--radius-sm);
+    background-color: rgba(7, 16, 29, 0.55);
+    border: 1px solid rgba(125, 211, 252, 0.22);
+    font-size: 0.79rem;
+    color: var(--text-secondary);
+}
+
+.monitor-meta-pill strong {
+    color: #f8fafc;
+}
+
+.monitor-meta-pill--accent strong {
+    color: #7dd3fc;
 }
 
 .status-dot {
@@ -108,61 +187,153 @@
 }
 
 .status-dot--ok {
-    background-color: var(--status-ok);
-    box-shadow: 0 0 12px rgba(16, 185, 129, 0.7);
+    background-color: #10b981;
+    box-shadow: 0 0 12px rgba(16, 185, 129, 0.75);
 }
 
 .status-dot--warn {
     background-color: var(--status-warn);
-    box-shadow: 0 0 12px rgba(245, 158, 11, 0.7);
+    box-shadow: 0 0 12px rgba(245, 158, 11, 0.75);
 }
 
 .status-dot--critical {
     background-color: var(--status-critical);
-    box-shadow: 0 0 14px rgba(239, 68, 68, 0.85);
+    box-shadow: 0 0 14px rgba(239, 68, 68, 0.9);
 }
 
+/* Sub-tarjetas translúcidas dentro del Hero (Gauge Térmico + Energía 220V) */
 .monitor-readout {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1rem;
-    padding: 1rem 1.15rem;
-    background-color: var(--bg-900);
-    border: 1px solid var(--border-subtle);
+    grid-template-columns: 1fr;
+    gap: 0.65rem;
+}
+
+.monitor-readout__card {
+    background-color: rgba(7, 16, 29, 0.54);
+    border: 1px solid rgba(125, 211, 252, 0.24);
     border-radius: var(--radius-md);
+    padding: 0.68rem 0.85rem;
+    backdrop-filter: blur(6px);
+}
+
+.monitor-readout__card--temp {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.monitor-readout__card--power {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0.35rem;
+}
+
+.monitor-readout__card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.temp-gauge {
+    position: relative;
+    width: 52px;
+    height: 52px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.temp-gauge__svg {
+    width: 52px;
+    height: 52px;
+    transform: rotate(-90deg);
+}
+
+.temp-gauge__track {
+    fill: none;
+    stroke: rgba(148, 163, 184, 0.2);
+    stroke-width: 6;
+}
+
+.temp-gauge__arc {
+    fill: none;
+    stroke-width: 6;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 350ms ease, stroke 250ms ease;
+}
+
+.temp-gauge__arc--ok {
+    stroke: #06d6a0;
+}
+
+.temp-gauge__arc--warn {
+    stroke: #f59e0b;
+}
+
+.temp-gauge__arc--critical {
+    stroke: #ef4444;
+}
+
+.temp-gauge__unit {
+    position: absolute;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-secondary);
 }
 
 .monitor-readout__block {
     display: flex;
     flex-direction: column;
-    gap: 0.2rem;
+    gap: 0.15rem;
+    min-width: 0;
 }
 
 .monitor-readout__label {
-    font-size: 0.75rem;
-    font-weight: 600;
+    font-size: 0.72rem;
+    font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.05em;
     color: var(--text-secondary);
 }
 
+.monitor-readout__hint {
+    font-size: 0.76rem;
+    font-weight: 500;
+    color: var(--text-secondary);
+}
+
+.monitor-readout__hint--ok {
+    color: #6ee7b7;
+}
+
+.monitor-readout__hint--warn {
+    color: #fcd34d;
+}
+
+.monitor-readout__hint--critical {
+    color: #fca5a5;
+}
+
 .monitor-temp {
-    font-size: 2.35rem;
-    font-weight: 800;
+    font-size: 1.85rem;
+    font-weight: 900;
     line-height: 1.05;
     font-variant-numeric: tabular-nums;
 }
 
 .monitor-temp--ok {
-    color: var(--status-ok);
+    color: #ecfdf5;
 }
 
 .monitor-temp--warn {
-    color: var(--status-warn);
+    color: #fef3c7;
 }
 
 .monitor-temp--critical {
-    color: var(--status-critical);
+    color: #fee2e2;
 }
 
 .power-indicator {
@@ -170,16 +341,15 @@
     align-items: center;
     gap: 0.45rem;
     font-size: 0.95rem;
-    font-weight: 700;
-    margin-top: 0.35rem;
+    font-weight: 800;
 }
 
 .power-indicator--ok {
-    color: var(--status-ok);
+    color: #f8fafc;
 }
 
 .power-indicator--warn {
-    color: var(--status-warn);
+    color: #fde68a;
 }
 
 /* --- Mini KPIs de Ventana (tono sutilmente elevado y diferenciado para lectura rápida) --- */
@@ -190,9 +360,9 @@
 }
 
 .kpi-tile {
-    background: linear-gradient(145deg, #233855 0%, #1f314d 100%);
-    border: 1px solid #35547d;
-    border-top: 3px solid rgba(0, 187, 249, 0.65);
+    background: linear-gradient(145deg, #142f50 0%, #0f223b 100%);
+    border: 1px solid #275687;
+    border-top: 3px solid #38bdf8;
     border-radius: var(--radius-md);
     padding: 0.95rem 1.05rem;
     display: flex;
@@ -202,23 +372,43 @@
 }
 
 .kpi-tile--ice {
-    border-top-color: rgba(0, 187, 249, 0.65);
-    background: linear-gradient(145deg, #223957 0%, #1d314d 100%);
+    background: linear-gradient(145deg, #142f50 0%, #0f223b 100%);
+    border-color: #275687;
+    border-top-color: #38bdf8;
+}
+
+.kpi-tile--ice .kpi-tile__label {
+    color: #bae6fd;
 }
 
 .kpi-tile--ok {
-    border-top-color: rgba(16, 185, 129, 0.65);
-    background: linear-gradient(145deg, #1c384b 0%, #1b3148 100%);
+    background: linear-gradient(145deg, #10353b 0%, #0e2436 100%);
+    border-color: #21665f;
+    border-top-color: #10b981;
+}
+
+.kpi-tile--ok .kpi-tile__label {
+    color: #a7f3d0;
 }
 
 .kpi-tile--warn {
-    border-top-color: rgba(245, 158, 11, 0.65);
-    background: linear-gradient(145deg, #2e3548 0%, #223048 100%);
+    background: linear-gradient(145deg, #322c26 0%, #162338 100%);
+    border-color: #6f5732;
+    border-top-color: #f59e0b;
+}
+
+.kpi-tile--warn .kpi-tile__label {
+    color: #fde68a;
 }
 
 .kpi-tile--critical {
-    border-top-color: rgba(239, 68, 68, 0.65);
-    background: linear-gradient(145deg, #322b43 0%, #242c47 100%);
+    background: linear-gradient(145deg, #381c2b 0%, #191d36 100%);
+    border-color: #73354b;
+    border-top-color: #ef4444;
+}
+
+.kpi-tile--critical .kpi-tile__label {
+    color: #fecaca;
 }
 
 .kpi-tile__label {
@@ -234,6 +424,123 @@
     font-weight: 800;
     color: #ffffff;
     font-variant-numeric: tabular-nums;
+}
+
+/* Variantes Cryo-Aurora exclusivas del Dashboard (micro-acentos por métrica) */
+.kpi-tile__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.kpi-tile__icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.78rem;
+    font-weight: 800;
+    flex-shrink: 0;
+}
+
+.kpi-tile--cryo-min {
+    background: linear-gradient(145deg, #142f50 0%, #0f223b 100%);
+    border-color: #275687;
+    border-top-color: #38bdf8;
+}
+
+.kpi-tile--cryo-min .kpi-tile__label {
+    color: #bae6fd;
+}
+
+.kpi-tile__icon--min {
+    background-color: rgba(56, 189, 248, 0.18);
+    color: #7dd3fc;
+}
+
+.kpi-tile--cryo-avg {
+    background: linear-gradient(145deg, #10353b 0%, #0e2436 100%);
+    border-color: #21665f;
+    border-top-color: #10b981;
+}
+
+.kpi-tile--cryo-avg .kpi-tile__label {
+    color: #a7f3d0;
+}
+
+.kpi-tile__icon--avg {
+    background-color: rgba(16, 185, 129, 0.18);
+    color: #6ee7b7;
+}
+
+.kpi-tile--cryo-max {
+    background: linear-gradient(145deg, #322c26 0%, #162338 100%);
+    border-color: #6f5732;
+    border-top-color: #f59e0b;
+}
+
+.kpi-tile--cryo-max .kpi-tile__label {
+    color: #fde68a;
+}
+
+.kpi-tile__icon--max {
+    background-color: rgba(245, 158, 11, 0.18);
+    color: #fcd34d;
+}
+
+.kpi-tile--cryo-stock {
+    background: linear-gradient(145deg, #1e284f 0%, #12203b 100%);
+    border-color: #465391;
+    border-top-color: #818cf8;
+}
+
+.kpi-tile--cryo-stock .kpi-tile__label {
+    color: #c7d2fe;
+}
+
+.kpi-tile__icon--stock {
+    background-color: rgba(129, 140, 248, 0.2);
+    color: #c7d2fe;
+}
+
+/* --- Plano 3: Curva Térmica en Tiempo Real (contorno oscuro Cryo-Aurora + interior del gráfico levemente más claro) --- */
+.monitor-chart-card {
+    background: linear-gradient(180deg, #0e1e34 0%, #0a1627 100%);
+    border-color: #244773;
+    box-shadow: var(--shadow-card);
+}
+
+.monitor-chart-card .card__subtitle {
+    color: var(--text-secondary);
+}
+
+.chart-safe-highlight {
+    color: #6ee7b7;
+    font-weight: 700;
+}
+
+.monitor-chart-stage {
+    background-color: #162b48;
+    border: 1px solid rgba(125, 211, 252, 0.24);
+    border-radius: var(--radius-md);
+    padding: 0.75rem 0.85rem;
+}
+
+.monitor-chart-card .chart-controls {
+    border-top-color: var(--border-subtle);
+}
+
+.live-pill--aurora {
+    background-color: rgba(16, 185, 129, 0.16);
+    border-color: rgba(16, 185, 129, 0.42);
+    color: #6ee7b7;
+}
+
+.live-pill--aurora .live-pill__dot {
+    background-color: #10b981;
 }
 
 /* --- Gráfico Chart.js --- */
@@ -402,6 +709,10 @@
         justify-content: space-between;
     }
 
+    .monitor-hero {
+        padding: 1.15rem 1.35rem;
+    }
+
     .monitor-hero__grid {
         flex-direction: row;
         align-items: center;
@@ -409,7 +720,8 @@
     }
 
     .monitor-readout {
-        min-width: 340px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        min-width: 365px;
     }
 
     .kpi-strip {

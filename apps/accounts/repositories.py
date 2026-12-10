@@ -82,9 +82,31 @@ class UsuarioRepository(BaseRepository):
             {
                 "$set": {
                     "password_hash": new_password_hash,
+                    "otp_2fa": None,
                     "actualizado_en": datetime.now(timezone.utc),
                 },
                 "$inc": {"session_version": 1},
             },
         )
         return result.matched_count > 0
+
+    def set_2fa_challenge(self, user_id: str | ObjectId, challenge: dict[str, Any]) -> bool:
+        """Persiste el desafío OTP 2FA hasheado (HMAC-SHA256) y la marca temporal anti-flood."""
+        return self.update_by_id(
+            user_id,
+            {
+                "otp_2fa": challenge,
+                "otp_2fa_last_sent_en": challenge.get("enviado_en", datetime.now(timezone.utc)),
+                "actualizado_en": datetime.now(timezone.utc),
+            },
+        )
+
+    def clear_2fa_challenge(self, user_id: str | ObjectId) -> bool:
+        """Invalida y elimina el desafío OTP 2FA tras su uso, expiración o exceso de intentos."""
+        return self.update_by_id(
+            user_id,
+            {
+                "otp_2fa": None,
+                "actualizado_en": datetime.now(timezone.utc),
+            },
+        )

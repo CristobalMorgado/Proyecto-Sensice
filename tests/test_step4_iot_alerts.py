@@ -19,7 +19,7 @@ from apps.monitoring.repositories import (
 )
 from apps.monitoring.services import TelemetryAndAlertService
 from core.security.hashing import generate_api_key, hash_api_key, hash_password
-from tests.fakes import FakeMongoDatabase
+from tests.fakes import FakeMongoDatabase, login_with_2fa
 
 
 class Step4IotAndAlertsTests(SimpleTestCase):
@@ -235,12 +235,9 @@ class Step4IotAndAlertsTests(SimpleTestCase):
         self.assertEqual(res.status_code, 201)
         inc_id = res.json()["incidente"]["id"]
 
-        # Un operador autenticado confirma atención del incidente (ACTIVO -> ATENDIDO)
+        # Un operador autenticado (con 2FA) confirma atención del incidente (ACTIVO -> ATENDIDO)
         op_client = Client()
-        op_client.post(
-            "/login/",
-            {"email": "activo@sensice.local", "password": "Operador2026!"},
-        )
+        login_with_2fa(op_client, "activo@sensice.local", "Operador2026!")
         res_list = op_client.get("/api/v1/monitor/incidents/")
         self.assertEqual(res_list.status_code, 200)
         self.assertEqual(len(res_list.json()["incidentes"]), 1)

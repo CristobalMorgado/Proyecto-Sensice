@@ -1,0 +1,76 @@
+{% extends "layouts/auth_layout.html" %}
+{% load static %}
+
+{% block title %}Verificación en Dos Pasos | SensIce{% endblock %}
+
+{% block auth_card_modifier %}auth-card--borderless{% endblock %}
+
+{% block auth_content %}
+<div class="stack-md" id="verify2faSection" data-remaining-seconds="{{ remaining_seconds }}">
+    <div>
+        <div class="otp-timer-row">
+            <h2 class="card__title">Verificación en Dos Pasos</h2>
+            <span id="otpCountdownBadge" class="badge badge--ice" aria-live="polite">
+                Expira en <strong id="otpCountdownText">01:00</strong>
+            </span>
+        </div>
+        <p class="card__subtitle">
+            Ingresa el código de <strong>6 dígitos</strong> enviado a <strong>{{ masked_email }}</strong> antes de que transcurra 1 minuto.
+        </p>
+    </div>
+
+    {% if error_message %}
+    <div class="alert-box alert-box--error" role="alert">
+        {{ error_message }}
+    </div>
+    {% endif %}
+
+    <div id="otpExpiredNotice" class="alert-box alert-box--warn is-hidden" role="status">
+        El tiempo de 1 minuto finalizó. Solicita un nuevo código para ingresar.
+    </div>
+
+    <form method="post" action="{% url 'login_verify_2fa' %}" id="formVerifyOtp" class="stack-md" autocomplete="off" novalidate>
+        {% csrf_token %}
+        <div class="form-group">
+            <label class="form-label" for="otpCodeInput">Código de Verificación (6 dígitos)</label>
+            <input
+                type="text"
+                id="otpCodeInput"
+                name="otp_code"
+                inputmode="numeric"
+                pattern="[0-9]{6}"
+                maxlength="6"
+                placeholder="000000"
+                autocomplete="one-time-code"
+                required
+                class="form-input otp-input"
+                aria-label="Código numérico de 6 dígitos"
+            >
+        </div>
+
+        <button type="submit" id="btnVerifyOtp" class="btn btn--primary btn--full">
+            Verificar e Ingresar
+        </button>
+    </form>
+
+    <div class="otp-actions-stack">
+        <form method="post" action="{% url 'login_resend_2fa' %}">
+            {% csrf_token %}
+            <button type="submit" id="btnResendOtp" class="btn btn--secondary btn--full">
+                Solicitar Nuevo Código (60 s)
+            </button>
+        </form>
+
+        <form method="post" action="{% url 'login_cancel_2fa' %}">
+            {% csrf_token %}
+            <button type="submit" class="btn btn--ghost btn--full">
+                Volver al Inicio de Sesión
+            </button>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block auth_js %}
+<script type="module" src="{% static 'js/pages/verify2fa.js' %}?v=1"></script>
+{% endblock %}
