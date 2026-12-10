@@ -42,6 +42,12 @@ services:
         sync: false
       - key: SMTP_FROM_EMAIL
         sync: false
+      - key: EMAIL_WEBHOOK_URL
+        sync: false
+      - key: EMAIL_WEBHOOK_SECRET
+        sync: false
+      - key: EMAIL_SENDER_NAME
+        value: "SensIce Monitoreo"
       - key: RESEND_API_KEY
         sync: false
       - key: RESEND_FROM_EMAIL

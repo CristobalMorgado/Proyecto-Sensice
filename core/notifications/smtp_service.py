@@ -1,12 +1,12 @@
 """
 Servicio centralizado de envío de correos electrónicos de SensIce.
-Soporta doble transporte con prioridad HTTPS:
-1. Resend REST API sobre HTTPS (puerto 443) — requerido en Render Free Tier donde los
-   puertos SMTP salientes (25/465/587) están bloqueados por firewall.
-2. SMTP sobre STARTTLS (puerto 587) — respaldo automático para desarrollo local.
+Soporta triple transporte con prioridad HTTPS (puerto 443 — compatible con Render Free):
+1. Puente Privado HTTPS (Google Apps Script sobre tu propia cuenta Gmail) — 100% gratuito,
+   envía a cualquier destinatario (ADMIN y OPERADOR) cumpliendo SPF/DKIM/DMARC de Google.
+2. Resend REST API sobre HTTPS (puerto 443) — ideal cuando exista un dominio propio verificado.
+3. SMTP sobre STARTTLS (puerto 587) — respaldo automático para desarrollo local.
 
-Incluye reintentos controlados y captura segura de excepciones para proteger la
-disponibilidad del sistema sin exponer credenciales ni códigos en los logs (OWASP A05/A09).
+Incluye reintentos controlados y sanitización de códigos OTP en los logs (OWASP A05/A09).
 """
 
 from __future__ import annotations
@@ -40,7 +40,14 @@ def _safe_log_subject(subject: str) -> str:
 
 
 class SmtpNotificationService:
-    """Despacha correos HTML + texto plano vía Resend HTTPS (prioritario) o SMTP STARTTLS."""
+    """Despacha correos HTML + texto plano vía Webhook HTTPS (Apps Script), Resend HTTPS o SMTP."""
+
+    @staticmethod
+    def _has_webhook_config() -> bool:
+        cfg = settings.SENSICE
+        url = str(cfg.get("EMAIL_WEBHOOK_URL") or "").strip()
+        secret = str(cfg.get("EMAIL_WEBHOOK_SECRET") or "").strip()
+        return bool(url.startswith("https://") and secret)
 
     @staticmethod
     def _has_resend_config() -> bool:
@@ -54,7 +61,9 @@ class SmtpNotificationService:
 
     @classmethod
     def active_transport(cls) -> str:
-        """Retorna el transporte activo: RESEND_HTTPS, SMTP_TLS o NONE."""
+        """Retorna el transporte activo: WEBHOOK_HTTPS, RESEND_HTTPS, SMTP_TLS o NONE."""
+        if cls._has_webhook_config():
+            return "WEBHOOK_HTTPS"
         if cls._has_resend_config():
             return "RESEND_HTTPS"
         if cls._has_smtp_config():
@@ -63,7 +72,7 @@ class SmtpNotificationService:
 
     @classmethod
     def is_configured(cls) -> bool:
-        return cls._has_resend_config() or cls._has_smtp_config()
+        return cls._has_webhook_config() or cls._has_resend_config() or cls._has_smtp_config()
 
     @classmethod
     def send_email(
@@ -86,10 +95,20 @@ class SmtpNotificationService:
 
         if not cls.is_configured():
             app_logger.warning(
-                "Transporte de correo no configurado (ni RESEND_API_KEY ni SMTP); correo '%s' omitido.",
+                "Transporte de correo no configurado (Webhook/Resend/SMTP); correo '%s' omitido.",
                 _safe_log_subject(subject),
             )
             return False, 0
+
+        if cls._has_webhook_config():
+            return cls._send_via_webhook(
+                recipients=clean_recipients,
+                subject=subject,
+                plain_body=plain_body,
+                html_body=html_body,
+                max_retries=max_retries,
+                retry_delay_seconds=retry_delay_seconds,
+            )
 
         if cls._has_resend_config():
             return cls._send_via_resend(
@@ -109,6 +128,117 @@ class SmtpNotificationService:
             max_retries=max_retries,
             retry_delay_seconds=retry_delay_seconds,
         )
+
+    @classmethod
+    def _send_via_webhook(
+        cls,
+        *,
+        recipients: list[str],
+        subject: str,
+        plain_body: str,
+        html_body: str | None,
+        max_retries: int,
+        retry_delay_seconds: float,
+    ) -> tuple[bool, int]:
+        cfg = settings.SENSICE
+        webhook_url = str(cfg.get("EMAIL_WEBHOOK_URL") or "").strip()
+        webhook_secret = str(cfg.get("EMAIL_WEBHOOK_SECRET") or "").strip()
+        sender_name = str(cfg.get("EMAIL_SENDER_NAME") or "SensIce Monitoreo").strip()
+
+        if not webhook_url.startswith("https://"):
+            security_logger.error("EMAIL_WEBHOOK_URL rechazada por no utilizar HTTPS.")
+            return False, 0
+
+        payload: dict[str, object] = {
+            "secret": webhook_secret,
+            "to": recipients,
+            "subject": subject,
+            "plain_body": plain_body,
+            "html_body": html_body or "",
+            "sender_name": sender_name,
+        }
+        encoded_body = json.dumps(payload).encode("utf-8")
+        headers = {
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": _RESEND_USER_AGENT,
+        }
+        ssl_context = ssl.create_default_context(cafile=certifi.where())
+        safe_subject = _safe_log_subject(subject)
+
+        attempts = 0
+        for attempt in range(1, max_retries + 1):
+            attempts = attempt
+            req = urllib.request.Request(
+                webhook_url,
+                data=encoded_body,
+                headers=headers,
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=20, context=ssl_context) as resp:
+                    status_code = getattr(resp, "status", 200)
+                    raw_body = resp.read(2048).decode("utf-8", errors="replace").strip()
+                    if 200 <= status_code < 300:
+                        try:
+                            parsed = json.loads(raw_body) if raw_body else {}
+                        except json.JSONDecodeError:
+                            security_logger.error(
+                                "Puente HTTPS devolvió respuesta no-JSON (verifica acceso 'Cualquier persona' en Apps Script) para '%s'.",
+                                safe_subject,
+                            )
+                            return False, attempts
+
+                        if isinstance(parsed, dict) and parsed.get("ok") is True:
+                            app_logger.info(
+                                "Correo puente HTTPS enviado correctamente ('%s') a %d destinatario(s) en intento %d.",
+                                safe_subject,
+                                len(recipients),
+                                attempts,
+                            )
+                            return True, attempts
+
+                        err_code = str(parsed.get("error", "unknown"))[:160] if isinstance(parsed, dict) else "invalid_payload"
+                        security_logger.error(
+                            "Puente HTTPS rechazó envío en intento %d/%d para '%s': %s",
+                            attempt,
+                            max_retries,
+                            safe_subject,
+                            err_code,
+                        )
+                        if err_code in {"unauthorized", "invalid_payload", "invalid_recipients"}:
+                            return False, attempts
+                    else:
+                        security_logger.error(
+                            "Respuesta inesperada de puente HTTPS (HTTP %s) en intento %d/%d para '%s'.",
+                            status_code,
+                            attempt,
+                            max_retries,
+                            safe_subject,
+                        )
+            except urllib.error.HTTPError as exc:
+                security_logger.error(
+                    "Error puente HTTPS (HTTP %d) en intento %d/%d para '%s'.",
+                    exc.code,
+                    attempt,
+                    max_retries,
+                    safe_subject,
+                )
+                if exc.code not in _RETRYABLE_HTTP_CODES:
+                    return False, attempts
+            except (urllib.error.URLError, TimeoutError, OSError) as exc:
+                security_logger.error(
+                    "Error de red en puente HTTPS en intento %d/%d para '%s': %s",
+                    attempt,
+                    max_retries,
+                    safe_subject,
+                    exc.__class__.__name__,
+                )
+
+            if attempt < max_retries:
+                time.sleep(retry_delay_seconds)
+
+        return False, attempts
 
     @classmethod
     def _send_via_resend(

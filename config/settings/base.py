@@ -159,6 +159,9 @@ SENSICE = {
     "SMTP_USER": os.getenv("SMTP_USER", "").strip(),
     "SMTP_PASSWORD": os.getenv("SMTP_PASSWORD", "").strip(),
     "SMTP_FROM_EMAIL": os.getenv("SMTP_FROM_EMAIL", "").strip(),
+    "EMAIL_WEBHOOK_URL": os.getenv("EMAIL_WEBHOOK_URL", "").strip(),
+    "EMAIL_WEBHOOK_SECRET": os.getenv("EMAIL_WEBHOOK_SECRET", "").strip(),
+    "EMAIL_SENDER_NAME": os.getenv("EMAIL_SENDER_NAME", "SensIce Monitoreo").strip(),
     "RESEND_API_KEY": os.getenv("RESEND_API_KEY", "").strip(),
     "RESEND_FROM_EMAIL": os.getenv(
         "RESEND_FROM_EMAIL", "SensIce Monitoreo <onboarding@resend.dev>"
