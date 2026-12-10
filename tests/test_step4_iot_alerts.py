@@ -256,8 +256,8 @@ class Step4IotAndAlertsTests(SimpleTestCase):
         self.assertEqual(res_attend.json()["incidente"]["atendido_por_nombre"], "Operador Activo")
 
 
-class EmailTransportResendTests(SimpleTestCase):
-    """Valida despacho HTTPS vía Resend REST API (puerto 443) y respaldo SMTP local."""
+class EmailTransportTests(SimpleTestCase):
+    """Valida despacho HTTPS vía puente Google Apps Script (puerto 443) y respaldo SMTP local."""
 
     def _sensice_cfg(self, **overrides):
         cfg = dict(settings.SENSICE)
@@ -266,136 +266,7 @@ class EmailTransportResendTests(SimpleTestCase):
 
     @patch("core.notifications.smtp_service.smtplib.SMTP")
     @patch("core.notifications.smtp_service.urllib.request.urlopen")
-    def test_resend_https_dispatch_uses_bearer_token_and_custom_user_agent(
-        self, mock_urlopen, mock_smtp
-    ) -> None:
-        fake_response = MagicMock()
-        fake_response.status = 200
-        fake_response.__enter__.return_value = fake_response
-        fake_response.__exit__.return_value = False
-        mock_urlopen.return_value = fake_response
-
-        cfg = self._sensice_cfg(
-            RESEND_API_KEY="re_test_12345",
-            RESEND_FROM_EMAIL="SensIce Monitoreo <onboarding@resend.dev>",
-            RESEND_API_URL="https://api.resend.com/emails",
-        )
-        with override_settings(SENSICE=cfg):
-            self.assertEqual(SmtpNotificationService.active_transport(), "RESEND_HTTPS")
-            ok, attempts = SmtpNotificationService.send_email(
-                recipients=[" SensIce.Veterinaria@gmail.com "],
-                subject="Código 2FA SensIce",
-                plain_body="Tu código es 123456",
-                html_body="<p>Tu código es <strong>123456</strong></p>",
-            )
-
-        self.assertTrue(ok)
-        self.assertEqual(attempts, 1)
-        mock_smtp.assert_not_called()
-        mock_urlopen.assert_called_once()
-
-        req = mock_urlopen.call_args.args[0]
-        self.assertEqual(req.full_url, "https://api.resend.com/emails")
-        self.assertEqual(req.get_method(), "POST")
-        self.assertEqual(req.get_header("Authorization"), "Bearer re_test_12345")
-        self.assertIn("SensIce/", req.get_header("User-agent") or "")
-        body = json.loads(req.data.decode("utf-8"))
-        self.assertEqual(body["from"], "SensIce Monitoreo <onboarding@resend.dev>")
-        self.assertEqual(body["to"], ["sensice.veterinaria@gmail.com"])
-        self.assertEqual(body["subject"], "Código 2FA SensIce")
-        self.assertIn("123456", body["text"])
-        self.assertIn("123456", body["html"])
-
-    @patch("core.notifications.smtp_service.urllib.request.urlopen")
-    def test_resend_fails_fast_on_403_without_wasting_retries(self, mock_urlopen) -> None:
-        mock_urlopen.side_effect = urllib.error.HTTPError(
-            url="https://api.resend.com/emails",
-            code=403,
-            msg="Forbidden",
-            hdrs=None,
-            fp=io.BytesIO(b'{"statusCode":403,"message":"You can only send testing emails"}'),
-        )
-        cfg = self._sensice_cfg(RESEND_API_KEY="re_test_12345")
-        with override_settings(SENSICE=cfg):
-            ok, attempts = SmtpNotificationService.send_email(
-                recipients=["otro@ejemplo.cl"],
-                subject="Prueba 403",
-                plain_body="Contenido",
-                max_retries=2,
-                retry_delay_seconds=0.0,
-            )
-
-        self.assertFalse(ok)
-        self.assertEqual(attempts, 1)
-        self.assertEqual(mock_urlopen.call_count, 1)
-
-    @patch("core.notifications.smtp_service.urllib.request.urlopen")
-    def test_resend_retries_transient_503_and_succeeds(self, mock_urlopen) -> None:
-        fake_ok = MagicMock()
-        fake_ok.status = 200
-        fake_ok.__enter__.return_value = fake_ok
-        fake_ok.__exit__.return_value = False
-
-        mock_urlopen.side_effect = [
-            urllib.error.HTTPError(
-                url="https://api.resend.com/emails",
-                code=503,
-                msg="Service Unavailable",
-                hdrs=None,
-                fp=io.BytesIO(b'{"statusCode":503,"message":"Temporary error"}'),
-            ),
-            fake_ok,
-        ]
-        cfg = self._sensice_cfg(RESEND_API_KEY="re_test_12345")
-        with override_settings(SENSICE=cfg):
-            ok, attempts = SmtpNotificationService.send_email(
-                recipients=["sensice.veterinaria@gmail.com"],
-                subject="Prueba 503",
-                plain_body="Contenido",
-                max_retries=2,
-                retry_delay_seconds=0.0,
-            )
-
-        self.assertTrue(ok)
-        self.assertEqual(attempts, 2)
-        self.assertEqual(mock_urlopen.call_count, 2)
-
-    def test_active_transport_falls_back_to_smtp_when_resend_key_empty(self) -> None:
-        cfg = self._sensice_cfg(
-            RESEND_API_KEY="",
-            SMTP_HOST="smtp.gmail.com",
-            SMTP_USER="sensice.veterinaria@gmail.com",
-            SMTP_PASSWORD="app-password",
-        )
-        with override_settings(SENSICE=cfg):
-            self.assertEqual(SmtpNotificationService.active_transport(), "SMTP_TLS")
-            self.assertTrue(SmtpNotificationService.is_configured())
-
-    @patch("core.notifications.smtp_service.urllib.request.urlopen")
-    def test_logs_redact_six_digit_otp_codes(self, mock_urlopen) -> None:
-        mock_urlopen.side_effect = urllib.error.HTTPError(
-            url="https://api.resend.com/emails",
-            code=403,
-            msg="Forbidden",
-            hdrs=None,
-            fp=io.BytesIO(b'{"statusCode":403,"message":"Forbidden"}'),
-        )
-        cfg = self._sensice_cfg(RESEND_API_KEY="re_test_12345")
-        with override_settings(SENSICE=cfg), self.assertLogs("sensice.security", level="ERROR") as cm:
-            SmtpNotificationService.send_email(
-                recipients=["sensice.veterinaria@gmail.com"],
-                subject="[SensIce] Código: 987654",
-                plain_body="987654",
-                max_retries=1,
-                retry_delay_seconds=0.0,
-            )
-        joined = "\n".join(cm.output)
-        self.assertNotIn("987654", joined)
-        self.assertIn("******", joined)
-
-    @patch("core.notifications.smtp_service.smtplib.SMTP")
-    @patch("core.notifications.smtp_service.urllib.request.urlopen")
-    def test_webhook_https_dispatch_takes_priority_and_validates_json_ok(
+    def test_webhook_https_dispatch_sends_multi_recipient_payload_and_validates_json_ok(
         self, mock_urlopen, mock_smtp
     ) -> None:
         fake_response = MagicMock()
@@ -409,12 +280,11 @@ class EmailTransportResendTests(SimpleTestCase):
             EMAIL_WEBHOOK_URL="https://script.google.com/macros/s/TEST_DEPLOY/exec",
             EMAIL_WEBHOOK_SECRET="secreto-super-seguro-64",
             EMAIL_SENDER_NAME="SensIce Monitoreo",
-            RESEND_API_KEY="re_ignored_when_webhook_active",
         )
         with override_settings(SENSICE=cfg):
             self.assertEqual(SmtpNotificationService.active_transport(), "WEBHOOK_HTTPS")
             ok, attempts = SmtpNotificationService.send_email(
-                recipients=["sensice.veterinaria@gmail.com", "operador.nuevo@outlook.com"],
+                recipients=[" SensIce.Veterinaria@gmail.com ", "operador.nuevo@outlook.com"],
                 subject="[SensIce] Código de verificación de acceso",
                 plain_body="Tu código es 654321",
                 html_body="<p>654321</p>",
@@ -425,6 +295,8 @@ class EmailTransportResendTests(SimpleTestCase):
         mock_smtp.assert_not_called()
         req = mock_urlopen.call_args.args[0]
         self.assertEqual(req.full_url, "https://script.google.com/macros/s/TEST_DEPLOY/exec")
+        self.assertEqual(req.get_method(), "POST")
+        self.assertIn("SensIce/", req.get_header("User-agent") or "")
         body = json.loads(req.data.decode("utf-8"))
         self.assertEqual(body["secret"], "secreto-super-seguro-64")
         self.assertEqual(
@@ -433,24 +305,24 @@ class EmailTransportResendTests(SimpleTestCase):
         self.assertEqual(body["sender_name"], "SensIce Monitoreo")
 
     @patch("core.notifications.smtp_service.urllib.request.urlopen")
-    def test_webhook_rejects_html_login_redirect_and_unauthorized_fast(
+    def test_webhook_fails_fast_on_unauthorized_and_html_login_redirect(
         self, mock_urlopen
     ) -> None:
-        fake_html = MagicMock()
-        fake_html.status = 200
-        fake_html.read.return_value = b"<!DOCTYPE html><html>Sign in</html>"
-        fake_html.__enter__.return_value = fake_html
-        fake_html.__exit__.return_value = False
-        mock_urlopen.return_value = fake_html
+        fake_unauth = MagicMock()
+        fake_unauth.status = 200
+        fake_unauth.read.return_value = b'{"ok": false, "error": "unauthorized"}'
+        fake_unauth.__enter__.return_value = fake_unauth
+        fake_unauth.__exit__.return_value = False
+        mock_urlopen.return_value = fake_unauth
 
         cfg = self._sensice_cfg(
             EMAIL_WEBHOOK_URL="https://script.google.com/macros/s/TEST_DEPLOY/exec",
-            EMAIL_WEBHOOK_SECRET="secreto-super-seguro-64",
+            EMAIL_WEBHOOK_SECRET="secreto-incorrecto",
         )
         with override_settings(SENSICE=cfg):
             ok, attempts = SmtpNotificationService.send_email(
                 recipients=["op@ejemplo.cl"],
-                subject="Prueba HTML",
+                subject="Prueba unauthorized",
                 plain_body="Texto",
                 max_retries=2,
                 retry_delay_seconds=0.0,
@@ -458,11 +330,28 @@ class EmailTransportResendTests(SimpleTestCase):
         self.assertFalse(ok)
         self.assertEqual(attempts, 1)
 
+        fake_html = MagicMock()
+        fake_html.status = 200
+        fake_html.read.return_value = b"<!DOCTYPE html><html>Sign in</html>"
+        fake_html.__enter__.return_value = fake_html
+        fake_html.__exit__.return_value = False
+        mock_urlopen.return_value = fake_html
+
+        with override_settings(SENSICE=cfg):
+            ok_html, attempts_html = SmtpNotificationService.send_email(
+                recipients=["op@ejemplo.cl"],
+                subject="Prueba HTML",
+                plain_body="Texto",
+                max_retries=2,
+                retry_delay_seconds=0.0,
+            )
+        self.assertFalse(ok_html)
+        self.assertEqual(attempts_html, 1)
+
         # Rechaza explícitamente URL sin HTTPS (OWASP A02)
         cfg_http = self._sensice_cfg(
             EMAIL_WEBHOOK_URL="http://insecure.local/hook",
             EMAIL_WEBHOOK_SECRET="secreto",
-            RESEND_API_KEY="",
             SMTP_HOST="",
             SMTP_USER="",
             SMTP_PASSWORD="",
@@ -470,3 +359,75 @@ class EmailTransportResendTests(SimpleTestCase):
         with override_settings(SENSICE=cfg_http):
             self.assertEqual(SmtpNotificationService.active_transport(), "NONE")
             self.assertFalse(SmtpNotificationService.is_configured())
+
+    @patch("core.notifications.smtp_service.urllib.request.urlopen")
+    def test_webhook_retries_transient_503_and_succeeds(self, mock_urlopen) -> None:
+        fake_ok = MagicMock()
+        fake_ok.status = 200
+        fake_ok.read.return_value = b'{"ok": true, "sent": 1}'
+        fake_ok.__enter__.return_value = fake_ok
+        fake_ok.__exit__.return_value = False
+
+        mock_urlopen.side_effect = [
+            urllib.error.HTTPError(
+                url="https://script.google.com/macros/s/TEST_DEPLOY/exec",
+                code=503,
+                msg="Service Unavailable",
+                hdrs=None,
+                fp=io.BytesIO(b"Temporary error"),
+            ),
+            fake_ok,
+        ]
+        cfg = self._sensice_cfg(
+            EMAIL_WEBHOOK_URL="https://script.google.com/macros/s/TEST_DEPLOY/exec",
+            EMAIL_WEBHOOK_SECRET="secreto-super-seguro-64",
+        )
+        with override_settings(SENSICE=cfg):
+            ok, attempts = SmtpNotificationService.send_email(
+                recipients=["sensice.veterinaria@gmail.com"],
+                subject="Prueba 503",
+                plain_body="Contenido",
+                max_retries=2,
+                retry_delay_seconds=0.0,
+            )
+
+        self.assertTrue(ok)
+        self.assertEqual(attempts, 2)
+        self.assertEqual(mock_urlopen.call_count, 2)
+
+    def test_active_transport_falls_back_to_smtp_when_webhook_empty(self) -> None:
+        cfg = self._sensice_cfg(
+            EMAIL_WEBHOOK_URL="",
+            EMAIL_WEBHOOK_SECRET="",
+            SMTP_HOST="smtp.gmail.com",
+            SMTP_USER="sensice.veterinaria@gmail.com",
+            SMTP_PASSWORD="app-password",
+        )
+        with override_settings(SENSICE=cfg):
+            self.assertEqual(SmtpNotificationService.active_transport(), "SMTP_TLS")
+            self.assertTrue(SmtpNotificationService.is_configured())
+
+    @patch("core.notifications.smtp_service.urllib.request.urlopen")
+    def test_logs_redact_six_digit_otp_codes(self, mock_urlopen) -> None:
+        mock_urlopen.side_effect = urllib.error.HTTPError(
+            url="https://script.google.com/macros/s/TEST_DEPLOY/exec",
+            code=403,
+            msg="Forbidden",
+            hdrs=None,
+            fp=io.BytesIO(b"Forbidden"),
+        )
+        cfg = self._sensice_cfg(
+            EMAIL_WEBHOOK_URL="https://script.google.com/macros/s/TEST_DEPLOY/exec",
+            EMAIL_WEBHOOK_SECRET="secreto-super-seguro-64",
+        )
+        with override_settings(SENSICE=cfg), self.assertLogs("sensice.security", level="ERROR") as cm:
+            SmtpNotificationService.send_email(
+                recipients=["sensice.veterinaria@gmail.com"],
+                subject="[SensIce] Código: 987654",
+                plain_body="987654",
+                max_retries=1,
+                retry_delay_seconds=0.0,
+            )
+        joined = "\n".join(cm.output)
+        self.assertNotIn("987654", joined)
+        self.assertIn("******", joined)

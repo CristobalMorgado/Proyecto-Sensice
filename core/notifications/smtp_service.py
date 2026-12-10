@@ -1,10 +1,9 @@
 """
 Servicio centralizado de envío de correos electrónicos de SensIce.
-Soporta triple transporte con prioridad HTTPS (puerto 443 — compatible con Render Free):
+Soporta doble transporte con prioridad HTTPS (puerto 443 — compatible con Render Free):
 1. Puente Privado HTTPS (Google Apps Script sobre tu propia cuenta Gmail) — 100% gratuito,
    envía a cualquier destinatario (ADMIN y OPERADOR) cumpliendo SPF/DKIM/DMARC de Google.
-2. Resend REST API sobre HTTPS (puerto 443) — ideal cuando exista un dominio propio verificado.
-3. SMTP sobre STARTTLS (puerto 587) — respaldo automático para desarrollo local.
+2. SMTP sobre STARTTLS (puerto 587) — respaldo automático para desarrollo local.
 
 Incluye reintentos controlados y sanitización de códigos OTP en los logs (OWASP A05/A09).
 """
@@ -27,9 +26,7 @@ from django.conf import settings
 app_logger = logging.getLogger("sensice.app")
 security_logger = logging.getLogger("sensice.security")
 
-_DEFAULT_RESEND_URL = "https://api.resend.com/emails"
-_DEFAULT_RESEND_FROM = "SensIce Monitoreo <onboarding@resend.dev>"
-_RESEND_USER_AGENT = "SensIce/1.0 (+https://sensice-web.onrender.com)"
+_HTTP_USER_AGENT = "SensIce/1.0 (+https://sensice-web.onrender.com)"
 _RETRYABLE_HTTP_CODES = {429, 500, 502, 503, 504}
 _OTP_LOG_REDACTION_RE = re.compile(r"\b\d{6}\b")
 
@@ -40,7 +37,7 @@ def _safe_log_subject(subject: str) -> str:
 
 
 class SmtpNotificationService:
-    """Despacha correos HTML + texto plano vía Webhook HTTPS (Apps Script), Resend HTTPS o SMTP."""
+    """Despacha correos HTML + texto plano vía Puente HTTPS (Apps Script) o SMTP STARTTLS."""
 
     @staticmethod
     def _has_webhook_config() -> bool:
@@ -50,29 +47,22 @@ class SmtpNotificationService:
         return bool(url.startswith("https://") and secret)
 
     @staticmethod
-    def _has_resend_config() -> bool:
-        cfg = settings.SENSICE
-        return bool(cfg.get("RESEND_API_KEY"))
-
-    @staticmethod
     def _has_smtp_config() -> bool:
         cfg = settings.SENSICE
         return bool(cfg.get("SMTP_HOST") and cfg.get("SMTP_USER") and cfg.get("SMTP_PASSWORD"))
 
     @classmethod
     def active_transport(cls) -> str:
-        """Retorna el transporte activo: WEBHOOK_HTTPS, RESEND_HTTPS, SMTP_TLS o NONE."""
+        """Retorna el transporte activo: WEBHOOK_HTTPS, SMTP_TLS o NONE."""
         if cls._has_webhook_config():
             return "WEBHOOK_HTTPS"
-        if cls._has_resend_config():
-            return "RESEND_HTTPS"
         if cls._has_smtp_config():
             return "SMTP_TLS"
         return "NONE"
 
     @classmethod
     def is_configured(cls) -> bool:
-        return cls._has_webhook_config() or cls._has_resend_config() or cls._has_smtp_config()
+        return cls._has_webhook_config() or cls._has_smtp_config()
 
     @classmethod
     def send_email(
@@ -95,23 +85,13 @@ class SmtpNotificationService:
 
         if not cls.is_configured():
             app_logger.warning(
-                "Transporte de correo no configurado (Webhook/Resend/SMTP); correo '%s' omitido.",
+                "Transporte de correo no configurado (Webhook HTTPS ni SMTP); correo '%s' omitido.",
                 _safe_log_subject(subject),
             )
             return False, 0
 
         if cls._has_webhook_config():
             return cls._send_via_webhook(
-                recipients=clean_recipients,
-                subject=subject,
-                plain_body=plain_body,
-                html_body=html_body,
-                max_retries=max_retries,
-                retry_delay_seconds=retry_delay_seconds,
-            )
-
-        if cls._has_resend_config():
-            return cls._send_via_resend(
                 recipients=clean_recipients,
                 subject=subject,
                 plain_body=plain_body,
@@ -161,7 +141,7 @@ class SmtpNotificationService:
         headers = {
             "Content-Type": "application/json",
             "Accept": "application/json",
-            "User-Agent": _RESEND_USER_AGENT,
+            "User-Agent": _HTTP_USER_AGENT,
         }
         ssl_context = ssl.create_default_context(cafile=certifi.where())
         safe_subject = _safe_log_subject(subject)
@@ -229,101 +209,6 @@ class SmtpNotificationService:
             except (urllib.error.URLError, TimeoutError, OSError) as exc:
                 security_logger.error(
                     "Error de red en puente HTTPS en intento %d/%d para '%s': %s",
-                    attempt,
-                    max_retries,
-                    safe_subject,
-                    exc.__class__.__name__,
-                )
-
-            if attempt < max_retries:
-                time.sleep(retry_delay_seconds)
-
-        return False, attempts
-
-    @classmethod
-    def _send_via_resend(
-        cls,
-        *,
-        recipients: list[str],
-        subject: str,
-        plain_body: str,
-        html_body: str | None,
-        max_retries: int,
-        retry_delay_seconds: float,
-    ) -> tuple[bool, int]:
-        cfg = settings.SENSICE
-        api_key = cfg["RESEND_API_KEY"]
-        api_url = cfg.get("RESEND_API_URL") or _DEFAULT_RESEND_URL
-        from_email = cfg.get("RESEND_FROM_EMAIL") or _DEFAULT_RESEND_FROM
-
-        payload: dict[str, object] = {
-            "from": from_email,
-            "to": recipients,
-            "subject": subject,
-            "text": plain_body,
-        }
-        if html_body:
-            payload["html"] = html_body
-
-        encoded_body = json.dumps(payload).encode("utf-8")
-        headers = {
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-            "User-Agent": _RESEND_USER_AGENT,
-        }
-        ssl_context = ssl.create_default_context(cafile=certifi.where())
-        safe_subject = _safe_log_subject(subject)
-
-        attempts = 0
-        for attempt in range(1, max_retries + 1):
-            attempts = attempt
-            req = urllib.request.Request(
-                api_url,
-                data=encoded_body,
-                headers=headers,
-                method="POST",
-            )
-            try:
-                with urllib.request.urlopen(req, timeout=15, context=ssl_context) as resp:
-                    status_code = getattr(resp, "status", 200)
-                    if 200 <= status_code < 300:
-                        app_logger.info(
-                            "Correo Resend HTTPS enviado correctamente ('%s') a %d destinatario(s) en intento %d.",
-                            safe_subject,
-                            len(recipients),
-                            attempts,
-                        )
-                        return True, attempts
-                    security_logger.error(
-                        "Respuesta inesperada de Resend (HTTP %s) en intento %d/%d para '%s'.",
-                        status_code,
-                        attempt,
-                        max_retries,
-                        safe_subject,
-                    )
-            except urllib.error.HTTPError as exc:
-                error_detail = ""
-                try:
-                    raw_err = exc.read(300).decode("utf-8", errors="replace").strip()
-                    error_detail = raw_err.replace("\n", " ")[:240]
-                except Exception:
-                    error_detail = exc.reason or ""
-
-                security_logger.error(
-                    "Error Resend HTTPS (HTTP %d) en intento %d/%d para '%s': %s",
-                    exc.code,
-                    attempt,
-                    max_retries,
-                    safe_subject,
-                    error_detail,
-                )
-                # Errores 4xx permanentes (clave inválida, remitente/destinatario no autorizado) no se reintentan
-                if exc.code not in _RETRYABLE_HTTP_CODES:
-                    return False, attempts
-            except (urllib.error.URLError, TimeoutError, OSError) as exc:
-                security_logger.error(
-                    "Error de red Resend HTTPS en intento %d/%d para '%s': %s",
                     attempt,
                     max_retries,
                     safe_subject,

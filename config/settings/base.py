@@ -162,11 +162,6 @@ SENSICE = {
     "EMAIL_WEBHOOK_URL": os.getenv("EMAIL_WEBHOOK_URL", "").strip(),
     "EMAIL_WEBHOOK_SECRET": os.getenv("EMAIL_WEBHOOK_SECRET", "").strip(),
     "EMAIL_SENDER_NAME": os.getenv("EMAIL_SENDER_NAME", "SensIce Monitoreo").strip(),
-    "RESEND_API_KEY": os.getenv("RESEND_API_KEY", "").strip(),
-    "RESEND_FROM_EMAIL": os.getenv(
-        "RESEND_FROM_EMAIL", "SensIce Monitoreo <onboarding@resend.dev>"
-    ).strip(),
-    "RESEND_API_URL": os.getenv("RESEND_API_URL", "https://api.resend.com/emails").strip(),
     "LOGIN_MAX_ATTEMPTS": 5,
     "LOGIN_LOCKOUT_SECONDS": 300,
     "PASSWORD_RESET_TOKEN_MAX_AGE": 900,  # 15 minutos

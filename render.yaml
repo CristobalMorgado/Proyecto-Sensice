@@ -48,10 +48,6 @@ services:
         sync: false
       - key: EMAIL_SENDER_NAME
         value: "SensIce Monitoreo"
-      - key: RESEND_API_KEY
-        sync: false
-      - key: RESEND_FROM_EMAIL
-        value: "SensIce Monitoreo <onboarding@resend.dev>"
       - key: SENSICE_CLINIC_NAME
         value: "Clínica Veterinaria"
       - key: SENSICE_DEFAULT_EQUIPMENT_CODE
