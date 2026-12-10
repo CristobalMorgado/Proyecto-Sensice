@@ -159,6 +159,11 @@ SENSICE = {
     "SMTP_USER": os.getenv("SMTP_USER", "").strip(),
     "SMTP_PASSWORD": os.getenv("SMTP_PASSWORD", "").strip(),
     "SMTP_FROM_EMAIL": os.getenv("SMTP_FROM_EMAIL", "").strip(),
+    "RESEND_API_KEY": os.getenv("RESEND_API_KEY", "").strip(),
+    "RESEND_FROM_EMAIL": os.getenv(
+        "RESEND_FROM_EMAIL", "SensIce Monitoreo <onboarding@resend.dev>"
+    ).strip(),
+    "RESEND_API_URL": os.getenv("RESEND_API_URL", "https://api.resend.com/emails").strip(),
     "LOGIN_MAX_ATTEMPTS": 5,
     "LOGIN_LOCKOUT_SECONDS": 300,
     "PASSWORD_RESET_TOKEN_MAX_AGE": 900,  # 15 minutos

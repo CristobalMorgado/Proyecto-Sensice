@@ -6,10 +6,13 @@ con acuse/manejo de fallos y confirmación de incidentes (HU05, HU06, HU08).
 
 from __future__ import annotations
 
+import io
 import json
-from unittest.mock import patch
+import urllib.error
+from unittest.mock import MagicMock, patch
 
-from django.test import Client, SimpleTestCase
+from django.conf import settings
+from django.test import Client, SimpleTestCase, override_settings
 
 from apps.accounts.repositories import UsuarioRepository
 from apps.monitoring.repositories import (
@@ -18,6 +21,7 @@ from apps.monitoring.repositories import (
     LecturaRepository,
 )
 from apps.monitoring.services import TelemetryAndAlertService
+from core.notifications.smtp_service import SmtpNotificationService
 from core.security.hashing import generate_api_key, hash_api_key, hash_password
 from tests.fakes import FakeMongoDatabase, login_with_2fa
 
@@ -250,3 +254,119 @@ class Step4IotAndAlertsTests(SimpleTestCase):
         self.assertEqual(res_attend.status_code, 200)
         self.assertEqual(res_attend.json()["incidente"]["estado"], "ATENDIDO")
         self.assertEqual(res_attend.json()["incidente"]["atendido_por_nombre"], "Operador Activo")
+
+
+class EmailTransportResendTests(SimpleTestCase):
+    """Valida despacho HTTPS vía Resend REST API (puerto 443) y respaldo SMTP local."""
+
+    def _sensice_cfg(self, **overrides):
+        cfg = dict(settings.SENSICE)
+        cfg.update(overrides)
+        return cfg
+
+    @patch("core.notifications.smtp_service.smtplib.SMTP")
+    @patch("core.notifications.smtp_service.urllib.request.urlopen")
+    def test_resend_https_dispatch_uses_bearer_token_and_custom_user_agent(
+        self, mock_urlopen, mock_smtp
+    ) -> None:
+        fake_response = MagicMock()
+        fake_response.status = 200
+        fake_response.__enter__.return_value = fake_response
+        fake_response.__exit__.return_value = False
+        mock_urlopen.return_value = fake_response
+
+        cfg = self._sensice_cfg(
+            RESEND_API_KEY="re_test_12345",
+            RESEND_FROM_EMAIL="SensIce Monitoreo <onboarding@resend.dev>",
+            RESEND_API_URL="https://api.resend.com/emails",
+        )
+        with override_settings(SENSICE=cfg):
+            self.assertEqual(SmtpNotificationService.active_transport(), "RESEND_HTTPS")
+            ok, attempts = SmtpNotificationService.send_email(
+                recipients=[" SensIce.Veterinaria@gmail.com "],
+                subject="Código 2FA SensIce",
+                plain_body="Tu código es 123456",
+                html_body="<p>Tu código es <strong>123456</strong></p>",
+            )
+
+        self.assertTrue(ok)
+        self.assertEqual(attempts, 1)
+        mock_smtp.assert_not_called()
+        mock_urlopen.assert_called_once()
+
+        req = mock_urlopen.call_args.args[0]
+        self.assertEqual(req.full_url, "https://api.resend.com/emails")
+        self.assertEqual(req.get_method(), "POST")
+        self.assertEqual(req.get_header("Authorization"), "Bearer re_test_12345")
+        self.assertIn("SensIce/", req.get_header("User-agent") or "")
+        body = json.loads(req.data.decode("utf-8"))
+        self.assertEqual(body["from"], "SensIce Monitoreo <onboarding@resend.dev>")
+        self.assertEqual(body["to"], ["sensice.veterinaria@gmail.com"])
+        self.assertEqual(body["subject"], "Código 2FA SensIce")
+        self.assertIn("123456", body["text"])
+        self.assertIn("123456", body["html"])
+
+    @patch("core.notifications.smtp_service.urllib.request.urlopen")
+    def test_resend_fails_fast_on_403_without_wasting_retries(self, mock_urlopen) -> None:
+        mock_urlopen.side_effect = urllib.error.HTTPError(
+            url="https://api.resend.com/emails",
+            code=403,
+            msg="Forbidden",
+            hdrs=None,
+            fp=io.BytesIO(b'{"statusCode":403,"message":"You can only send testing emails"}'),
+        )
+        cfg = self._sensice_cfg(RESEND_API_KEY="re_test_12345")
+        with override_settings(SENSICE=cfg):
+            ok, attempts = SmtpNotificationService.send_email(
+                recipients=["otro@ejemplo.cl"],
+                subject="Prueba 403",
+                plain_body="Contenido",
+                max_retries=2,
+                retry_delay_seconds=0.0,
+            )
+
+        self.assertFalse(ok)
+        self.assertEqual(attempts, 1)
+        self.assertEqual(mock_urlopen.call_count, 1)
+
+    @patch("core.notifications.smtp_service.urllib.request.urlopen")
+    def test_resend_retries_transient_503_and_succeeds(self, mock_urlopen) -> None:
+        fake_ok = MagicMock()
+        fake_ok.status = 200
+        fake_ok.__enter__.return_value = fake_ok
+        fake_ok.__exit__.return_value = False
+
+        mock_urlopen.side_effect = [
+            urllib.error.HTTPError(
+                url="https://api.resend.com/emails",
+                code=503,
+                msg="Service Unavailable",
+                hdrs=None,
+                fp=io.BytesIO(b'{"statusCode":503,"message":"Temporary error"}'),
+            ),
+            fake_ok,
+        ]
+        cfg = self._sensice_cfg(RESEND_API_KEY="re_test_12345")
+        with override_settings(SENSICE=cfg):
+            ok, attempts = SmtpNotificationService.send_email(
+                recipients=["sensice.veterinaria@gmail.com"],
+                subject="Prueba 503",
+                plain_body="Contenido",
+                max_retries=2,
+                retry_delay_seconds=0.0,
+            )
+
+        self.assertTrue(ok)
+        self.assertEqual(attempts, 2)
+        self.assertEqual(mock_urlopen.call_count, 2)
+
+    def test_active_transport_falls_back_to_smtp_when_resend_key_empty(self) -> None:
+        cfg = self._sensice_cfg(
+            RESEND_API_KEY="",
+            SMTP_HOST="smtp.gmail.com",
+            SMTP_USER="sensice.veterinaria@gmail.com",
+            SMTP_PASSWORD="app-password",
+        )
+        with override_settings(SENSICE=cfg):
+            self.assertEqual(SmtpNotificationService.active_transport(), "SMTP_TLS")
+            self.assertTrue(SmtpNotificationService.is_configured())
