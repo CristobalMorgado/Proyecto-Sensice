@@ -1,0 +1,58 @@
+/*
+ * ==============================================================================
+ * SensIce — Plantilla de Configuración del Nodo IoT (Arduino UNO R4 WiFi)
+ * ==============================================================================
+ * INSTRUCCIONES:
+ * 1. Copia este archivo como "config.h" dentro de esta misma carpeta:
+ *      firmware/sensice_node/config.h
+ * 2. Completa tus credenciales reales de Wi-Fi y la API Key de VET_COOLER_01.
+ * 3. NUNCA subas "config.h" a GitHub (está protegido por .gitignore — OWASP).
+ * ==============================================================================
+ */
+
+#ifndef SENSICE_CONFIG_H
+#define SENSICE_CONFIG_H
+
+// ------------------------------------------------------------------------------
+// 1. Red Wi-Fi Principal (casa o clínica)
+// ------------------------------------------------------------------------------
+#define WIFI_PRIMARY_SSID   "NOMBRE_DE_TU_WIFI"
+#define WIFI_PRIMARY_PASS   "CLAVE_DE_TU_WIFI"
+
+// ------------------------------------------------------------------------------
+// 2. Red Wi-Fi de Respaldo / Hotspot de Celular (clave para la defensa en INACAP)
+//    Déjalo vacío ("") si no deseas usar red de respaldo.
+// ------------------------------------------------------------------------------
+#define WIFI_BACKUP_SSID    ""
+#define WIFI_BACKUP_PASS    ""
+
+// ------------------------------------------------------------------------------
+// 3. Servidor SensIce en Render (HTTPS puerto 443)
+//    NO incluyas "https://" en SENSICE_SERVER_HOST.
+// ------------------------------------------------------------------------------
+#define SENSICE_SERVER_HOST     "sensice-web.onrender.com"
+#define SENSICE_SERVER_PORT     443
+#define SENSICE_LECTURAS_PATH   "/api/v1/lecturas/"
+#define SENSICE_HEALTH_PATH     "/api/v1/health/"
+
+// ------------------------------------------------------------------------------
+// 4. Identificación y Seguridad del Nodo IoT (Header X-API-Key)
+// ------------------------------------------------------------------------------
+#define SENSICE_EQUIPMENT_CODE  "VET_COOLER_01"
+#define SENSICE_API_KEY         "PEGA_AQUI_TU_API_KEY_DE_VET_COOLER_01"
+
+// ------------------------------------------------------------------------------
+// 5. Intervalo de envío de telemetría (en milisegundos)
+//    - Modo demostración / defensa: 20000UL (20 segundos)
+//    - Modo operación clínica 24/7: 300000UL (5 minutos)
+//    Nota: Un corte de energía (CORTE_220V) se envía DE INMEDIATO sin esperar.
+// ------------------------------------------------------------------------------
+#define TELEMETRY_INTERVAL_MS   20000UL
+
+// ------------------------------------------------------------------------------
+// 6. Mapa de Pines Físicos Verificados (Pasos 2 y 4)
+// ------------------------------------------------------------------------------
+#define PIN_DS18B20             4   // Sonda DS18B20 (Amarillo + pull-up 4.7 kOhm a 5V)
+#define PIN_POWER_SENSE         7   // Jumper a GND = NORMAL | Desconectado = CORTE_220V
+
+#endif // SENSICE_CONFIG_H
