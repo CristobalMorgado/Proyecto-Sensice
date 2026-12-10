@@ -370,3 +370,25 @@ class EmailTransportResendTests(SimpleTestCase):
         with override_settings(SENSICE=cfg):
             self.assertEqual(SmtpNotificationService.active_transport(), "SMTP_TLS")
             self.assertTrue(SmtpNotificationService.is_configured())
+
+    @patch("core.notifications.smtp_service.urllib.request.urlopen")
+    def test_logs_redact_six_digit_otp_codes(self, mock_urlopen) -> None:
+        mock_urlopen.side_effect = urllib.error.HTTPError(
+            url="https://api.resend.com/emails",
+            code=403,
+            msg="Forbidden",
+            hdrs=None,
+            fp=io.BytesIO(b'{"statusCode":403,"message":"Forbidden"}'),
+        )
+        cfg = self._sensice_cfg(RESEND_API_KEY="re_test_12345")
+        with override_settings(SENSICE=cfg), self.assertLogs("sensice.security", level="ERROR") as cm:
+            SmtpNotificationService.send_email(
+                recipients=["sensice.veterinaria@gmail.com"],
+                subject="[SensIce] Código: 987654",
+                plain_body="987654",
+                max_retries=1,
+                retry_delay_seconds=0.0,
+            )
+        joined = "\n".join(cm.output)
+        self.assertNotIn("987654", joined)
+        self.assertIn("******", joined)

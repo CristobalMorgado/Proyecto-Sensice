@@ -231,14 +231,15 @@ class TwoFactorService:
 
         sent, _ = SmtpNotificationService.send_email(
             recipients=[user_doc["email"]],
-            subject=f"[SensIce] Código de acceso: {otp_code}",
+            subject="[SensIce] Código de verificación de acceso",
             plain_body=plain_body,
             html_body=html_body,
         )
         if not sent:
             self.user_repo.clear_2fa_challenge(user_doc["_id"])
             security_logger.error(
-                "Fallo despacho SMTP de código 2FA para user=%s ip=%s",
+                "Fallo despacho de código 2FA (transporte=%s) para user=%s ip=%s",
+                SmtpNotificationService.active_transport(),
                 user_doc["email"],
                 client_ip,
             )

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import smtplib
 import ssl
 import time
@@ -30,6 +31,12 @@ _DEFAULT_RESEND_URL = "https://api.resend.com/emails"
 _DEFAULT_RESEND_FROM = "SensIce Monitoreo <onboarding@resend.dev>"
 _RESEND_USER_AGENT = "SensIce/1.0 (+https://sensice-web.onrender.com)"
 _RETRYABLE_HTTP_CODES = {429, 500, 502, 503, 504}
+_OTP_LOG_REDACTION_RE = re.compile(r"\b\d{6}\b")
+
+
+def _safe_log_subject(subject: str) -> str:
+    """Enmascara posibles códigos numéricos de 6 dígitos antes de escribir logs (OWASP A09)."""
+    return _OTP_LOG_REDACTION_RE.sub("******", subject or "")
 
 
 class SmtpNotificationService:
@@ -80,7 +87,7 @@ class SmtpNotificationService:
         if not cls.is_configured():
             app_logger.warning(
                 "Transporte de correo no configurado (ni RESEND_API_KEY ni SMTP); correo '%s' omitido.",
-                subject,
+                _safe_log_subject(subject),
             )
             return False, 0
 
@@ -136,6 +143,7 @@ class SmtpNotificationService:
             "User-Agent": _RESEND_USER_AGENT,
         }
         ssl_context = ssl.create_default_context(cafile=certifi.where())
+        safe_subject = _safe_log_subject(subject)
 
         attempts = 0
         for attempt in range(1, max_retries + 1):
@@ -152,7 +160,7 @@ class SmtpNotificationService:
                     if 200 <= status_code < 300:
                         app_logger.info(
                             "Correo Resend HTTPS enviado correctamente ('%s') a %d destinatario(s) en intento %d.",
-                            subject,
+                            safe_subject,
                             len(recipients),
                             attempts,
                         )
@@ -162,7 +170,7 @@ class SmtpNotificationService:
                         status_code,
                         attempt,
                         max_retries,
-                        subject,
+                        safe_subject,
                     )
             except urllib.error.HTTPError as exc:
                 error_detail = ""
@@ -177,7 +185,7 @@ class SmtpNotificationService:
                     exc.code,
                     attempt,
                     max_retries,
-                    subject,
+                    safe_subject,
                     error_detail,
                 )
                 # Errores 4xx permanentes (clave inválida, remitente/destinatario no autorizado) no se reintentan
@@ -188,7 +196,7 @@ class SmtpNotificationService:
                     "Error de red Resend HTTPS en intento %d/%d para '%s': %s",
                     attempt,
                     max_retries,
-                    subject,
+                    safe_subject,
                     exc.__class__.__name__,
                 )
 
@@ -219,6 +227,7 @@ class SmtpNotificationService:
         if html_body:
             message.add_alternative(html_body, subtype="html")
 
+        safe_subject = _safe_log_subject(subject)
         attempts = 0
         for attempt in range(1, max_retries + 1):
             attempts = attempt
@@ -233,7 +242,7 @@ class SmtpNotificationService:
 
                 app_logger.info(
                     "Correo SMTP enviado correctamente ('%s') a %d destinatario(s) en intento %d.",
-                    subject,
+                    safe_subject,
                     len(recipients),
                     attempts,
                 )
@@ -243,7 +252,7 @@ class SmtpNotificationService:
                     "Error SMTP en intento %d/%d para '%s': %s",
                     attempt,
                     max_retries,
-                    subject,
+                    safe_subject,
                     exc.__class__.__name__,
                 )
                 if attempt < max_retries:
