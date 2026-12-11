@@ -1,5 +1,5 @@
 /* ==========================================================================
-   SensIce — Estilos del Monitor en Vivo (HU02/HU05/HU06) y Umbrales (HU04)
+   SensIce — Estilos del Monitor en Vivo y Configuración de Umbrales
    Mobile-First, sin estilos inline (100% compatible con CSP estricta).
    ========================================================================== */
 
@@ -695,7 +695,7 @@
     color: var(--text-secondary);
 }
 
-/* --- Presets de Umbrales (HU04) --- */
+/* --- Presets de Umbrales --- */
 .preset-row {
     display: flex;
     flex-wrap: wrap;

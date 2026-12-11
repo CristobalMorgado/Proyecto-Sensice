@@ -14,8 +14,9 @@ Sistema integral **Mobile-First** para la supervisión continua (24/7) de temper
   4. `lecturas_termicas` (colección **Append-Only** inalterable).
   5. `incidentes_alertas` (alertas críticas por corte 220 V o 2 lecturas consecutivas fuera de rango, acuse SMTP y registro de atención).
 - **Frontend:** Plantillas Django MVT modulares (`templates/layouts/`), CSS Mobile-First con tokens (`static/css/`), JavaScript ES6 modular (`static/js/`) y **Chart.js 4.4.7** hospedado localmente (sin CDNs externos, CSP estricta).
-- **Notificaciones:** Correo electrónico HTML + texto plano vía Gmail SMTP con STARTTLS (puerto 587) y reintento controlado.
-- **Reportes (HU07):** Bitácora histórica inalterable con filtros por fecha, hora y tipo de evento, exportación a **CSV** (columnas Fecha y Hora separadas, saneado contra CSV Formula Injection) y **PDF** técnico con ReportLab.
+- **Notificaciones:** Doble transporte de correo HTML + texto plano: **Puente Privado HTTPS** vía Google Apps Script (puerto 443, compatible con Render Free y multi-destinatario con SPF/DKIM/DMARC nativos) y respaldo automático **SMTP STARTTLS** (puerto 587) en desarrollo local.
+- **Reportes:** Bitácora histórica inalterable con filtros por fecha, hora y tipo de evento, exportación a **CSV** (columnas Fecha y Hora separadas, saneado contra CSV Formula Injection) y **PDF** técnico con ReportLab.
+- **Firmware Hardware IoT (`firmware/sensice_node/`):** Código modular C++ para **Arduino UNO R4 WiFi** con sonda sumergible **DS18B20**, respaldo UPS continuo (**18650 Battery Shield V3**), detección inmediata de corte `220 V`, respaldo Wi-Fi a Hotspot móvil, envío **HTTPS TLS (puerto 443)** con `X-API-Key` e íconos de estado en la Matriz LED 12×8.
 
 ---
 
@@ -59,9 +60,10 @@ python manage.py runserver
 ### Simulación de Nodo IoT (sin hardware físico)
 
 ```powershell
+python scripts/test_iot_client.py --api-key "<API_KEY_DEL_EQUIPO>" --scenario auth-fail
 python scripts/test_iot_client.py --api-key "<API_KEY_DEL_EQUIPO>" --scenario normal
-python scripts/test_iot_client.py --api-key "<API_KEY_DEL_EQUIPO>" --scenario temp_critical
-python scripts/test_iot_client.py --api-key "<API_KEY_DEL_EQUIPO>" --scenario power_cut
+python scripts/test_iot_client.py --api-key "<API_KEY_DEL_EQUIPO>" --scenario temp-alert
+python scripts/test_iot_client.py --api-key "<API_KEY_DEL_EQUIPO>" --scenario power-cut
 ```
 
 ---
@@ -71,6 +73,6 @@ python scripts/test_iot_client.py --api-key "<API_KEY_DEL_EQUIPO>" --scenario po
 El repositorio incluye [render.yaml](render.yaml) y [Dockerfile](Dockerfile) listos para despliegue con HTTPS automático, Gunicorn y WhiteNoise:
 
 - **Build Command:** `pip install -r requirements.txt && python manage.py collectstatic --noinput`
-- **Start Command:** `gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 60`
+- **Start Command:** `gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 60 --access-logfile - --error-logfile -`
 - **Health Check Path:** `/api/v1/health/`
-- **Variables privadas a configurar en Render:** `DJANGO_SECRET_KEY`, `MONGODB_URI`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `DJANGO_ALLOWED_HOSTS` y `DJANGO_CSRF_TRUSTED_ORIGINS`.
+- **Variables privadas a configurar en Render:** `DJANGO_SECRET_KEY`, `MONGODB_URI`, `EMAIL_WEBHOOK_URL`, `EMAIL_WEBHOOK_SECRET`, `DJANGO_ALLOWED_HOSTS` y `DJANGO_CSRF_TRUSTED_ORIGINS`.

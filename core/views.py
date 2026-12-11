@@ -1,4 +1,4 @@
-"""Endpoint JSON de salud del servicio para monitoreo de disponibilidad (Render / RNF10)."""
+"""Endpoint JSON de salud del servicio para monitoreo de disponibilidad en producción."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from core.db.mongo_client import MongoConnectionManager
 
 @api_view(["GET"])
 def health_api_view(request: Request) -> Response:
-    """Endpoint JSON de salud para monitoreo y chequeo de disponibilidad (99,5% RNF10)."""
+    """Endpoint JSON de salud para monitoreo y chequeo de disponibilidad del servicio."""
     mongo_status = MongoConnectionManager.health_check()
     return Response(
         {

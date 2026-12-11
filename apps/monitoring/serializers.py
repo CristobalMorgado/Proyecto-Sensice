@@ -10,7 +10,7 @@ from rest_framework import serializers
 
 class TelemetryIngestSerializer(serializers.Serializer):
     """
-    Valida la trama JSON enviada por Arduino UNO R4 WiFi (HU08 / CU05 / CU06).
+    Valida la trama JSON enviada por el nodo Arduino UNO R4 WiFi.
     Soporta estado_energia ('NORMAL' | 'CORTE_220V') y el alias booleano energia_220v.
     """
 
@@ -57,7 +57,7 @@ class IncidentAttendSerializer(serializers.Serializer):
 
 
 class ThresholdUpdateSerializer(serializers.Serializer):
-    """Valida la actualización de límites térmicos por el ADMIN (HU04 / RF06)."""
+    """Valida la actualización de límites térmicos por el ADMIN."""
 
     temp_min = serializers.FloatField(min_value=-50.0, max_value=80.0)
     temp_max = serializers.FloatField(min_value=-50.0, max_value=80.0)

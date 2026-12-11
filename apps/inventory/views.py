@@ -1,4 +1,4 @@
-"""Vistas web (MVT) y endpoints REST (DRF) del Mini-Inventario de Insumos (HU03 / RF05)."""
+"""Vistas web (MVT) y endpoints REST (DRF) de Inventario de Medicamentos y Vacunas."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from core.security.permissions import IsSensIceAuthenticated, require_auth
 
 @require_auth
 def inventario_page_view(request: HttpRequest) -> HttpResponse:
-    """Vista responsiva del mini-inventario accesible para ADMIN y OPERADOR (HU03)."""
+    """Vista responsiva del inventario accesible para ADMIN y OPERADOR."""
     return render(
         request,
         "inventory/inventario.html",

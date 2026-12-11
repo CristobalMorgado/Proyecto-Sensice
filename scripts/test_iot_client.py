@@ -1,6 +1,6 @@
 """
 Cliente CLI de pruebas para simular tramas del Arduino UNO R4 WiFi contra SensIce
-y medir la latencia de la Prueba Crítica PC-REND-01 (< 2s API, < 60s correo SMTP).
+y medir la latencia del endpoint de ingesta (< 2s API, < 60s notificación por correo).
 
 Este script vive separado de la interfaz web de producción (separación de entornos OWASP).
 
@@ -101,13 +101,13 @@ def main() -> int:
         )
         print_result("1ra lectura fuera de rango (esperado HTTP 200 PREVENTIVO)", c1, b1, ms1)
         time.sleep(1.5)
-        # 2da lectura consecutiva fuera de rango -> CRITICO + correo SMTP
+        # 2da lectura consecutiva fuera de rango -> CRITICO + notificación por correo
         c2, b2, ms2 = send_frame(
             args.url,
             args.api_key,
             {"codigo_equipo": "VET_COOLER_01", "temperatura": 11.8, "estado_energia": "NORMAL"},
         )
-        print_result("2da lectura fuera de rango (esperado HTTP 201 CRITICO + SMTP)", c2, b2, ms2)
+        print_result("2da lectura fuera de rango (esperado HTTP 201 CRITICO + correo)", c2, b2, ms2)
         return 0 if (c1 == 200 and c2 == 201) else 1
 
     if args.scenario == "power-cut":
@@ -116,7 +116,7 @@ def main() -> int:
             args.api_key,
             {"codigo_equipo": "VET_COOLER_01", "temperatura": 5.1, "estado_energia": "CORTE_220V"},
         )
-        print_result("PC-REND-01 Corte 220V inmediato (esperado HTTP 201 CRITICO + SMTP)", code, body, ms)
+        print_result("Corte 220V inmediato (esperado HTTP 201 CRITICO + correo)", code, body, ms)
         return 0 if code == 201 else 1
 
     return 0

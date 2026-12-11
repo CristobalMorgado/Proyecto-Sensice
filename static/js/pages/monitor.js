@@ -1,5 +1,5 @@
 /**
- * Módulo frontend del Dashboard de Monitoreo en Tiempo Real (HU02, HU05, HU06).
+ * Módulo frontend del Dashboard de Monitoreo en Tiempo Real.
  * - Actualiza temperatura, semáforo (OPTIMO / PREVENTIVO / CRITICO), gráfico Chart.js y banners
  *   sin recargar la página (< 2 s).
  * - Incluye barra deslizadora de horario (pan), control de zoom de detalle (cada 5 min <-> completo)

@@ -62,7 +62,7 @@ def validate_password_strength(password: str) -> None:
 
 
 def validate_temperature_range(temp_min: float, temp_max: float) -> tuple[float, float]:
-    """Valida que los umbrales térmicos sean numéricos, realistas y cumplan mín < máx (HU04)."""
+    """Valida que los umbrales térmicos sean numéricos, realistas y cumplan mín < máx."""
     try:
         min_val = round(float(temp_min), 2)
         max_val = round(float(temp_max), 2)

@@ -171,12 +171,6 @@
     color: #e0f2fe;
 }
 
-.nav-link--disabled {
-    opacity: 0.52;
-    cursor: not-allowed;
-    pointer-events: none;
-}
-
 .nav-user {
     display: flex;
     flex-direction: column;

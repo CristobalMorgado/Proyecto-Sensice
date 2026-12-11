@@ -95,7 +95,7 @@ class EquipoRepository(BaseRepository):
 class LecturaRepository(AppendOnlyRepository):
     """
     Bitácora histórica de telemetría estrictamente de solo inserción (colección: lecturas_termicas).
-    Hereda de AppendOnlyRepository impidiendo edición o borrado (RNF03 / Ley 21.663 / Decreto 7).
+    Hereda de AppendOnlyRepository impidiendo edición o borrado para preservar integridad histórica.
     """
 
     collection_name = "lecturas_termicas"

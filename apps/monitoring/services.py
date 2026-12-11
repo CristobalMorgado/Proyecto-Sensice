@@ -1,5 +1,5 @@
 """
-Motor de Ingesta de Telemetría IoT y Alertas Tempranas (HU05, HU06, HU08 / DS01 / BPMN-01).
+Motor de Ingesta de Telemetría IoT y Alertas Tempranas.
 
 Reglas de negocio oficiales:
 1. El timestamp oficial SIEMPRE lo genera el servidor en UTC.
@@ -7,7 +7,7 @@ Reglas de negocio oficiales:
 3. Prioridad 1 — Corte Eléctrico (CORTE_220V): alerta inmediata (HTTP 201), sin esperar 2da lectura.
 4. Prioridad 2 — Desviación Térmica (filtro anti-falsas alarmas):
    - 1ra lectura fuera de [temp_min, temp_max] -> estado PREVENTIVO (HTTP 200, sin correo).
-   - 2da lectura consecutiva fuera de rango   -> estado CRITICO (HTTP 201, incidente + correo SMTP < 60s).
+   - 2da lectura consecutiva fuera de rango   -> estado CRITICO (HTTP 201, incidente + notificación por correo < 60s).
 5. Operación normal -> estado OPTIMO (HTTP 200).
 """
 
@@ -60,7 +60,7 @@ def serialize_incident(doc: dict[str, Any]) -> dict[str, Any]:
 
 
 class TelemetryAndAlertService:
-    """Orquesta la ingesta de telemetría, evaluación térmica/eléctrica y despacho SMTP."""
+    """Orquesta la ingesta de telemetría, evaluación térmica/eléctrica y despacho de alertas por correo."""
 
     def __init__(
         self,
@@ -219,14 +219,14 @@ class TelemetryAndAlertService:
 
         tipo_alerta: str | None = None
         if estado_energia == "CORTE_220V":
-            # Prioridad 1 (HU05): corte eléctrico dispara alerta crítica inmediata
+            # Prioridad 1: corte eléctrico dispara alerta crítica inmediata
             evento = "CRITICO"
             estado_equipo = "CRITICO"
             tipo_alerta = "CORTE_220V"
             http_status = 201
         elif fuera_de_rango:
             if prev_fuera_de_rango:
-                # Prioridad 2 (HU06): 2da lectura consecutiva fuera de rango -> alerta crítica
+                # Prioridad 2: 2da lectura consecutiva fuera de rango -> alerta crítica
                 evento = "CRITICO"
                 estado_equipo = "CRITICO"
                 tipo_alerta = "TEMP_CRITICA"
@@ -403,7 +403,7 @@ def serialize_reading(doc: dict[str, Any]) -> dict[str, Any]:
 
 
 class MonitorDashboardService:
-    """Entrega la vista en tiempo real del Dashboard y ventanas temporales (HU02 / WF02)."""
+    """Entrega la vista en tiempo real del Dashboard y ventanas temporales."""
 
     ALLOWED_WINDOWS = {"recent", "24h", "7d"}
 
@@ -478,7 +478,7 @@ class MonitorDashboardService:
 
 
 class ThresholdService:
-    """Configuración y auditoría de umbrales térmicos exclusiva del rol ADMIN (HU04 / RF06)."""
+    """Configuración y auditoría de umbrales térmicos exclusiva del rol ADMIN."""
 
     def __init__(
         self,

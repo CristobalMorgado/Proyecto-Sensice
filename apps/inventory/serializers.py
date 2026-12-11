@@ -1,15 +1,14 @@
-"""Serializadores DRF estrictos para Mini-Inventario de Insumos Termosensibles (HU03 / CU03)."""
+"""Serializadores DRF estrictos para Inventario de Medicamentos y Vacunas."""
 
 from __future__ import annotations
 
 import math
 from datetime import date, datetime
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from rest_framework import serializers
 
-CHILE_TZ = ZoneInfo("America/Santiago")
+from core.time_utils import CHILE_TZ
 
 
 def _today_chile() -> date:
@@ -47,7 +46,7 @@ class BaseInsumoSerializer(serializers.Serializer):
 
 
 class InsumoCreateSerializer(BaseInsumoSerializer):
-    """Alta de insumo: exige stock > 0 y fecha de vencimiento vigente (CU03 Exc. 1)."""
+    """Alta de insumo: exige stock > 0 y fecha de vencimiento vigente."""
 
     stock = serializers.IntegerField(min_value=1, max_value=1_000_000)
 

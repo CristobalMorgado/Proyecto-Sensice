@@ -1,5 +1,5 @@
 /**
- * Módulo frontend de Gestión de Cuentas de Operadores (HU01 / CU01).
+ * Módulo frontend de Gestión de Cuentas de Operadores.
  * Construye toda la tabla mediante createEl/textContent (cero innerHTML — OWASP A03).
  */
 

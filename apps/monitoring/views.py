@@ -40,7 +40,7 @@ security_logger = logging.getLogger("sensice.security")
 
 @require_auth
 def dashboard_view(request: HttpRequest) -> HttpResponse:
-    """Dashboard principal de monitoreo térmico en tiempo real (HU02, HU05, HU06)."""
+    """Dashboard principal de monitoreo térmico en tiempo real."""
     return render(
         request,
         "monitoring/dashboard.html",
@@ -53,7 +53,7 @@ def dashboard_view(request: HttpRequest) -> HttpResponse:
 
 @require_role("ADMIN")
 def umbrales_page_view(request: HttpRequest) -> HttpResponse:
-    """Módulo exclusivo ADMIN para configurar y auditar umbrales térmicos (HU04 / RF06)."""
+    """Módulo exclusivo ADMIN para configurar y auditar umbrales térmicos."""
     return render(
         request,
         "monitoring/umbrales.html",
@@ -71,7 +71,7 @@ def umbrales_page_view(request: HttpRequest) -> HttpResponse:
 
 class TelemetryIngestApiView(APIView):
     """
-    Endpoint oficial de ingesta para Arduino UNO R4 WiFi (HU08 / HU05 / HU06 / DS01).
+    Endpoint oficial de ingesta para el nodo Arduino UNO R4 WiFi.
     Autenticado exclusivamente mediante X-API-Key hasheada (sin sesión ni CSRF de navegador).
     """
 
@@ -104,7 +104,7 @@ class TelemetryIngestApiView(APIView):
 
 
 class LiveMonitorApiView(APIView):
-    """Snapshot ligero JSON para refrescar dashboard y gráfico Chart.js en < 2 s (HU02)."""
+    """Snapshot ligero JSON para refrescar dashboard y gráfico Chart.js en < 2 s."""
 
     permission_classes = [IsSensIceAuthenticated]
 
@@ -146,7 +146,7 @@ class AttendIncidentApiView(APIView):
 
 
 class ThresholdsApiView(APIView):
-    """Consulta de umbrales (cualquier rol autenticado) y modificación exclusiva ADMIN (HU04)."""
+    """Consulta de umbrales (cualquier rol autenticado) y modificación exclusiva ADMIN."""
 
     def get_permissions(self):
         if self.request.method == "GET":

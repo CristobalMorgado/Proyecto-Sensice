@@ -1,4 +1,4 @@
-"""Rutas API REST del módulo de Mini-Inventario."""
+"""Rutas API REST del módulo de Inventario de Medicamentos y Vacunas."""
 
 from django.urls import path
 

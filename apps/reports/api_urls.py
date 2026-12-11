@@ -1,4 +1,4 @@
-"""Rutas API REST de solo lectura del módulo de Bitácora y Reportes (HU07)."""
+"""Rutas API REST de solo lectura del módulo de Bitácora y Reportes."""
 
 from django.urls import path
 

@@ -1,5 +1,5 @@
 """
-Servicios de dominio del Mini-Inventario de Insumos Termosensibles (HU03 / RF05 / CU03 / BPMN-03).
+Servicios de dominio de Inventario de Medicamentos y Vacunas.
 Gestiona registro, edición, baja lógica, valorización en CLP y alertas de vencimiento/stock.
 """
 

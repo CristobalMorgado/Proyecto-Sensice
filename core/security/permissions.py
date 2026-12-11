@@ -1,6 +1,6 @@
 """
 Control de acceso basado en roles (RBAC) en servidor para vistas Django MVT y API DRF.
-Cumple OWASP A01 (Broken Access Control), A07 y RNF11:
+Cumple OWASP A01 (Broken Access Control) y A07:
 - Revalida cuenta activa y session_version directamente contra MongoDB en cada solicitud.
 - Nunca depende únicamente de ocultar elementos en el frontend.
 """

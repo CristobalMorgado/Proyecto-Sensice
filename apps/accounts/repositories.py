@@ -24,7 +24,7 @@ class UsuarioRepository(BaseRepository):
         return self.find_many(sort=[("rol", ASCENDING), ("nombre", ASCENDING)])
 
     def list_active_alert_recipients(self) -> list[dict[str, Any]]:
-        """Retorna todas las cuentas activas que deben recibir alertas por correo SMTP."""
+        """Retorna todas las cuentas activas que deben recibir alertas por correo electrónico."""
         return self.find_many(query={"activo": True}, sort=[("rol", ASCENDING)])
 
     def create_user(

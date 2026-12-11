@@ -104,7 +104,7 @@ class BaseRepository(ABC):
 class AppendOnlyRepository(BaseRepository):
     """
     Subclase de repositorio estrictamente de solo inserción (append-only).
-    Cumple RNF03, OWASP A01/A08, Ley N° 21.663 y Decreto N° 7.
+    Garantiza integridad e inalterabilidad histórica de los registros (OWASP A01 / A04 / A08).
     """
 
     def update_by_id(self, record_id: str | ObjectId, fields: dict[str, Any]) -> bool:

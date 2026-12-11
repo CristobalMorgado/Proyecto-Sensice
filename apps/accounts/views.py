@@ -1,4 +1,4 @@
-"""Vistas web (MVT) y endpoints REST (DRF) para autenticación y gestión de cuentas (HU01)."""
+"""Vistas web (MVT) y endpoints REST (DRF) para autenticación y gestión de cuentas."""
 
 from __future__ import annotations
 
@@ -203,7 +203,7 @@ def logout_view(request: HttpRequest) -> HttpResponse:
 
 @require_http_methods(["GET", "POST"])
 def password_reset_request_view(request: HttpRequest) -> HttpResponse:
-    """Solicita enlace temporal de recuperación vía SMTP sin enumerar correos existentes."""
+    """Solicita enlace temporal de recuperación por correo sin enumerar cuentas existentes."""
     if resolve_authenticated_user(request):
         return redirect("dashboard")
 
@@ -276,7 +276,7 @@ def password_reset_confirm_view(request: HttpRequest, token: str) -> HttpRespons
 
 @require_role("ADMIN")
 def operadores_page_view(request: HttpRequest) -> HttpResponse:
-    """Módulo exclusivo ADMIN para gestionar cuentas de operadores (HU01 / RF02 / CU01)."""
+    """Módulo exclusivo ADMIN para gestionar cuentas de operadores."""
     return render(
         request,
         "accounts/operadores.html",

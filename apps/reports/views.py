@@ -1,4 +1,4 @@
-"""Vistas web (MVT) y endpoints REST de solo lectura para Bitácora Histórica y Reportes (HU07)."""
+"""Vistas web (MVT) y endpoints REST de solo lectura para Bitácora Histórica y Reportes."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ def _extract_report_filters(request: Request) -> dict[str, str | None]:
 class AuditLogListApiView(APIView):
     """
     Endpoint estrictamente de solo lectura (GET).
-    Rechaza PUT/PATCH/DELETE con HTTP 405 Method Not Allowed (RNF03 / OWASP A01).
+    Rechaza PUT/PATCH/DELETE con HTTP 405 Method Not Allowed (OWASP A01 / A04).
     """
 
     permission_classes = [IsSensIceAuthenticated]

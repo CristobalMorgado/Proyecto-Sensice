@@ -1,5 +1,5 @@
 """
-Servicios de Bitácora Histórica Inalterable y Exportación CSV/PDF (HU07 / RF09 / RNF03 / CU04).
+Servicios de Bitácora Histórica Inalterable y Exportación CSV/PDF.
 - Consulta indexada de solo lectura sobre lecturas_termicas e incidentes_alertas.
 - Filtros por rango de fechas, rango de horas (Chile) y tipo de evento (ALL / ALERTS / NORMAL).
 - Exportación CSV con columnas separadas Fecha y Hora (saneadas contra CSV Injection — OWASP A03).

@@ -1,5 +1,5 @@
 /**
- * Módulo frontend del Mini-Inventario de Insumos Termosensibles (HU03 / RF05 / CU03).
+ * Módulo frontend de Inventario de Medicamentos y Vacunas.
  * Renderiza 100% con createEl/textContent (0% innerHTML — OWASP A03).
  */
 

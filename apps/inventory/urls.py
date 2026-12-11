@@ -1,4 +1,4 @@
-"""Rutas web del módulo de Mini-Inventario."""
+"""Rutas web del módulo de Inventario de Medicamentos y Vacunas."""
 
 from django.urls import path
 

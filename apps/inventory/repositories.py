@@ -85,7 +85,7 @@ class InsumoRepository(BaseRepository):
         )
 
     def dar_de_baja(self, insumo_id: str | ObjectId) -> bool:
-        """Baja lógica del insumo sin destruir el registro histórico (HU03 / CU03)."""
+        """Baja lógica del insumo sin destruir el registro histórico."""
         return self.update_by_id(
             insumo_id,
             {"activo": False, "actualizado_en": datetime.now(timezone.utc)},

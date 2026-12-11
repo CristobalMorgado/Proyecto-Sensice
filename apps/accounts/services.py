@@ -1,5 +1,5 @@
 """
-Servicios de dominio del módulo de cuentas (HU01 / RF01 / RF02 / CU01 / CU02):
+Servicios de dominio del módulo de cuentas:
 - AuthService: autenticación segura con Argon2id, anti-timing, anti-enumeración y rate limiting.
 - PasswordResetService: recuperación vía token firmado HMAC con expiración (15 min) y un solo uso.
 - OperatorService: administración exclusiva de cuentas para rol ADMIN sin borrado físico.
@@ -51,7 +51,7 @@ def _format_user_for_api(doc: dict[str, Any]) -> dict[str, Any]:
 
 
 class AuthService:
-    """Gestiona inicio y cierre de sesión seguros (CU02 / OWASP A07)."""
+    """Gestiona inicio y cierre de sesión seguros (OWASP A07)."""
 
     def __init__(
         self,
@@ -151,7 +151,7 @@ def mask_email_address(email: str) -> str:
 
 class TwoFactorService:
     """
-    Autenticación de Doble Factor (2FA) mediante código OTP de 6 dígitos vía SMTP:
+    Autenticación de Doble Factor (2FA) mediante código OTP de 6 dígitos enviado por correo (HTTPS / SMTP):
     - Generación CSPRNG (secrets.randbelow) y hash HMAC-SHA256 ligado a SECRET_KEY + usuario + nonce.
     - Tiempo de vida estricto de 60 segundos (1 minuto), un solo uso y bloqueo al 3° intento fallido.
     """
@@ -388,7 +388,7 @@ class TwoFactorService:
 
 
 class PasswordResetService:
-    """Recuperación de contraseña mediante token temporal firmado vía SMTP (CU02 Alt. 1)."""
+    """Recuperación de contraseña mediante token temporal firmado enviado por correo (HTTPS / SMTP)."""
 
     TOKEN_SALT = "sensice-password-reset-v1"
 
@@ -477,7 +477,7 @@ class PasswordResetService:
 
 
 class OperatorService:
-    """Administración de cuentas de operadores exclusiva del rol ADMIN (HU01 / RF02 / CU01)."""
+    """Administración de cuentas de operadores exclusiva del rol ADMIN."""
 
     def __init__(self, user_repo: UsuarioRepository | None = None) -> None:
         self.user_repo = user_repo or UsuarioRepository()

@@ -1,5 +1,5 @@
 /**
- * Módulo frontend de Configuración y Auditoría de Umbrales Térmicos (HU04 / RF06).
+ * Módulo frontend de Configuración y Auditoría de Umbrales Térmicos.
  * Exclusivo rol ADMIN (verificado también en backend vía IsSensIceAdmin).
  */
 

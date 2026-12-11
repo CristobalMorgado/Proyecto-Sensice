@@ -1,5 +1,5 @@
 /**
- * Módulo frontend de Bitácora Histórica Inalterable y Reportes CSV/PDF (HU07 / CU04).
+ * Módulo frontend de Bitácora Histórica Inalterable y Reportes CSV/PDF.
  * Soporta filtros por fecha, franja horaria (Hora Desde / Hora Hasta) y tipo de evento.
  * Renderiza estrictamente con createEl/textContent (0% innerHTML) y sin controles de edición/borrado.
  */

@@ -57,7 +57,7 @@ class ResourceNotFoundError(SensIceError):
 
 
 class ImmutabilityViolationError(SensIceError):
-    """Intento de modificar o eliminar registros de bitácora inalterable (RNF03)."""
+    """Intento de modificar o eliminar registros de bitácora inalterable."""
 
     default_message = "Operación denegada: la bitácora histórica es inalterable."
     http_status = status.HTTP_403_FORBIDDEN
