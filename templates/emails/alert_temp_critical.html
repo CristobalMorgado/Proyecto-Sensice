@@ -3,13 +3,19 @@
 <body style="font-family: 'Segoe UI', Arial, sans-serif; background-color: #0b1320; color: #f1f5f9; padding: 20px; margin: 0;">
     <div style="max-width: 560px; margin: 0 auto; background-color: #111c2e; border: 2px solid #ef4444; border-radius: 12px; overflow: hidden;">
         <div style="background-color: #b91c1c; padding: 18px 24px;">
-            <h2 style="margin: 0; color: #ffffff; font-size: 19px;">ALERTA CRITICA: RUPTURA DE CADENA DE FRIO</h2>
-            <p style="margin: 4px 0 0; color: #fee2e2; font-size: 13px;">SensIce — {{ clinic_name }} · Desviación térmica confirmada</p>
+            <h2 style="margin: 0; color: #ffffff; font-size: 19px;">
+                {% if es_escalamiento %}ESCALAMIENTO TÉRMICO (±6 °C): CADENA DE FRÍO{% else %}ALERTA CRÍTICA: RUPTURA DE CADENA DE FRÍO{% endif %}
+            </h2>
+            <p style="margin: 4px 0 0; color: #fee2e2; font-size: 13px;">SensIce — {{ clinic_name }} · {{ tipo_desviacion }}</p>
         </div>
 
         <div style="padding: 22px 24px; font-size: 14px; line-height: 1.6;">
             <p style="margin-top: 0;">
-                Se confirmó una <strong>desviación térmica sostenida</strong> tras dos mediciones consecutivas fuera del umbral permitido en el refrigerador clínico.
+                {% if es_escalamiento %}
+                La desviación térmica cambió significativamente (<strong>{{ variacion_delta }} °C</strong> respecto al aviso anterior de {{ temp_aviso_anterior }} °C) y continúa fuera del umbral permitido.
+                {% else %}
+                Se confirmó una <strong>{{ tipo_desviacion_lower }}</strong> sostenida tras dos mediciones consecutivas fuera del umbral permitido en el refrigerador clínico.
+                {% endif %}
             </p>
 
             <table style="width: 100%; border-collapse: collapse; margin: 16px 0; background-color: #0b1320; border: 1px solid #1e3a5f;">
@@ -49,7 +55,7 @@
             {% endif %}
 
             <p style="background-color: rgba(239, 68, 68, 0.14); border-left: 4px solid #ef4444; padding: 12px; color: #fecaca; margin-bottom: 0;">
-                <strong>Acción requerida:</strong> Verificar cierre de puerta, funcionamiento del compresor y trasladar vacunas/medicamentos a contenedor térmico si es necesario. Confirma la atención en SensIce.
+                <strong>Política anti-spam activa:</strong> No se enviarán nuevos correos mientras la temperatura permanezca cerca de este valor; solo recibirás otro aviso si varía <strong>≥ 6,0 °C</strong> o cuando vuelva a rango normal.
             </p>
         </div>
     </div>

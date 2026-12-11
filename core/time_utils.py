@@ -11,6 +11,15 @@ from zoneinfo import ZoneInfo
 CHILE_TZ = ZoneInfo("America/Santiago")
 
 
+def to_utc_iso(dt: datetime | None) -> str | None:
+    """Serializa un datetime a ISO-8601 UTC explícito (+00:00), corrigiendo datetimes naive."""
+    if not isinstance(dt, datetime):
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc).isoformat()
+
+
 def to_chile_datetime(dt: datetime | None) -> datetime | None:
     """Convierte un datetime (UTC o naive) a la zona horaria oficial de Chile."""
     if not isinstance(dt, datetime):

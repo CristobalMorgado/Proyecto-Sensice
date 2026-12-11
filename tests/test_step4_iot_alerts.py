@@ -23,6 +23,7 @@ from apps.monitoring.repositories import (
 from apps.monitoring.services import TelemetryAndAlertService
 from core.notifications.smtp_service import SmtpNotificationService
 from core.security.hashing import generate_api_key, hash_api_key, hash_password
+from core.time_utils import to_utc_iso
 from tests.fakes import FakeMongoDatabase, login_with_2fa
 
 
@@ -254,6 +255,119 @@ class Step4IotAndAlertsTests(SimpleTestCase):
         self.assertEqual(res_attend.status_code, 200)
         self.assertEqual(res_attend.json()["incidente"]["estado"], "ATENDIDO")
         self.assertEqual(res_attend.json()["incidente"]["atendido_por_nombre"], "Operador Activo")
+
+    @patch("core.notifications.smtp_service.SmtpNotificationService.send_email")
+    def test_single_global_episode_with_6c_escalation_and_recovery_email(self, mock_send) -> None:
+        mock_send.return_value = (True, 1)
+        service = TelemetryAndAlertService(
+            equipo_repo=self.equipo_repo,
+            lectura_repo=self.lectura_repo,
+            incidente_repo=self.incidente_repo,
+            usuario_repo=self.user_repo,
+            insumo_repo=None,
+        )
+        equipo = self.equipo_repo.find_by_id(self.equipo_id)
+
+        # 1ra lectura alta (10.5 °C) -> PREVENTIVO, sin correo ni incidente
+        service.ingest_reading(equipo=equipo, temperatura=10.5, estado_energia="NORMAL", dispatch_async=False)
+        self.assertEqual(mock_send.call_count, 0)
+        self.assertEqual(self.incidente_repo.count(), 0)
+
+        # 2da lectura alta (12.0 °C) -> 1 incidente global + 1er correo inicial
+        service.ingest_reading(equipo=equipo, temperatura=12.0, estado_energia="NORMAL", dispatch_async=False)
+        self.assertEqual(mock_send.call_count, 1)
+        self.assertEqual(self.incidente_repo.count(), 1)
+        self.assertIn("ALERTA CADENA DE FRIO", mock_send.call_args.kwargs["subject"])
+
+        # Lecturas repetidas con variación < 6 °C (12.9, 13.1, 17.5 °C) -> NO duplica incidentes ni envía spam
+        for temp in (12.9, 13.1, 17.5):
+            service.ingest_reading(equipo=equipo, temperatura=temp, estado_energia="NORMAL", dispatch_async=False)
+
+        self.assertEqual(mock_send.call_count, 1)
+        self.assertEqual(self.incidente_repo.count(), 1)
+        active = service.list_active_incidents()
+        self.assertEqual(len(active), 1)
+        self.assertEqual(active[0]["lecturas_en_episodio"], 4)
+        self.assertEqual(active[0]["ultima_temperatura"], 17.5)
+        self.assertEqual(active[0]["temp_extrema"], 17.5)
+
+        # Variación >= 6.0 °C respecto a 12.0 °C (18.1 °C -> delta 6.1 °C) -> 2do correo (escalamiento) y sigue 1 solo incidente
+        service.ingest_reading(equipo=equipo, temperatura=18.1, estado_energia="NORMAL", dispatch_async=False)
+        self.assertEqual(mock_send.call_count, 2)
+        self.assertEqual(self.incidente_repo.count(), 1)
+        self.assertIn("ESCALAMIENTO", mock_send.call_args.kwargs["subject"])
+
+        # Regresa a rango óptimo (5.2 °C) -> 1 solo correo de normalización OK
+        service.ingest_reading(equipo=equipo, temperatura=5.2, estado_energia="NORMAL", dispatch_async=False)
+        self.assertEqual(mock_send.call_count, 3)
+        self.assertIn("NORMALIZADO", mock_send.call_args.kwargs["subject"])
+
+        # Siguiente lectura normal (5.0 °C) -> 0 correos adicionales
+        service.ingest_reading(equipo=equipo, temperatura=5.0, estado_energia="NORMAL", dispatch_async=False)
+        self.assertEqual(mock_send.call_count, 3)
+
+    @patch("core.notifications.smtp_service.SmtpNotificationService.send_email")
+    def test_power_cut_sends_single_email_and_one_restored_email(self, mock_send) -> None:
+        mock_send.return_value = (True, 1)
+        service = TelemetryAndAlertService(
+            equipo_repo=self.equipo_repo,
+            lectura_repo=self.lectura_repo,
+            incidente_repo=self.incidente_repo,
+            usuario_repo=self.user_repo,
+        )
+        equipo = self.equipo_repo.find_by_id(self.equipo_id)
+
+        # 3 lecturas consecutivas en corte 220V -> 1 solo incidente y 1 solo correo
+        for _ in range(3):
+            service.ingest_reading(equipo=equipo, temperatura=4.8, estado_energia="CORTE_220V", dispatch_async=False)
+        self.assertEqual(self.incidente_repo.count(), 1)
+        self.assertEqual(mock_send.call_count, 1)
+        self.assertIn("CORTE DE LUZ", mock_send.call_args.kwargs["subject"])
+
+        # Regresa energía 220V -> 1 correo de restauración eléctrica
+        service.ingest_reading(equipo=equipo, temperatura=4.9, estado_energia="NORMAL", dispatch_async=False)
+        self.assertEqual(mock_send.call_count, 2)
+        self.assertIn("ENERGIA RESTAURADA", mock_send.call_args.kwargs["subject"])
+
+    def test_global_attend_clears_legacy_duplicates_and_utc_iso_enforces_offset(self) -> None:
+        from datetime import datetime
+
+        # Verifica que datetimes naive provenientes de PyMongo siempre se serialicen con +00:00
+        naive_utc = datetime(2026, 12, 11, 21, 5, 57)
+        self.assertTrue(to_utc_iso(naive_utc).endswith("+00:00"))
+
+        # Simula 3 incidentes duplicados antiguos del mismo tipo en BD
+        lectura_id = self.lectura_repo.record_reading(
+            equipo_id=self.equipo_id, temperatura=11.5, estado_energia="NORMAL", evento="CRITICO"
+        )
+        ids = [
+            self.incidente_repo.create_incident(
+                equipo_id=self.equipo_id,
+                lectura_id=lectura_id,
+                usuarios_notificados=[self.admin_id],
+                tipo_alerta="TEMP_CRITICA",
+                temperatura_registrada=11.5 + i,
+            )
+            for i in range(3)
+        ]
+
+        service = TelemetryAndAlertService(
+            equipo_repo=self.equipo_repo,
+            lectura_repo=self.lectura_repo,
+            incidente_repo=self.incidente_repo,
+            usuario_repo=self.user_repo,
+        )
+        consolidated = service.list_active_incidents()
+        self.assertEqual(len(consolidated), 1)
+        self.assertEqual(consolidated[0]["incidentes_agrupados"], 3)
+
+        # Confirmar 1 vez atiende los 3 registros activos del mismo tipo en bloque
+        service.attend_incident(
+            str(ids[-1]),
+            actor_user={"id": str(self.admin_id), "nombre": "Dra. Andrea", "email": "admin@sensice.local", "rol": "ADMIN"},
+            nota_atencion="Puerta revisada y cerrada.",
+        )
+        self.assertEqual(len(service.list_active_incidents()), 0)
 
 
 class EmailTransportTests(SimpleTestCase):

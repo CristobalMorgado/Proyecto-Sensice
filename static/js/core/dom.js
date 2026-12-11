@@ -44,10 +44,20 @@ export function createEl(tag, options = {}, ...children) {
     return el;
 }
 
+export function parseUtcIso(isoString) {
+    if (!isoString) return null;
+    const raw = String(isoString).trim();
+    if (!raw) return null;
+    // Defensivo: si llega un ISO datetime sin zona horaria (naive UTC), añadir "Z" explícita
+    const normalized =
+        raw.includes("T") && !/(?:Z|[+-]\d{2}:?\d{2})$/i.test(raw) ? `${raw}Z` : raw;
+    const date = new Date(normalized);
+    return Number.isNaN(date.getTime()) ? null : date;
+}
+
 export function formatChileDateTime(isoString) {
-    if (!isoString) return "--";
-    const date = new Date(isoString);
-    if (Number.isNaN(date.getTime())) return "--";
+    const date = parseUtcIso(isoString);
+    if (!date) return "--";
     return date.toLocaleString("es-CL", {
         timeZone: "America/Santiago",
         day: "2-digit",

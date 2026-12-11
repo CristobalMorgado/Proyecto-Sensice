@@ -31,6 +31,7 @@ from core.security.hashing import hash_password, verify_password
 from core.security.permissions import serialize_public_user
 from core.security.rate_limit import LoginRateLimiter, login_rate_limiter
 from core.security.validators import validate_email_format, validate_password_strength
+from core.time_utils import to_utc_iso
 
 security_logger = logging.getLogger("sensice.security")
 
@@ -39,14 +40,13 @@ _DUMMY_PASSWORD_HASH = hash_password("SensIceTimingDefense#2026")
 
 
 def _format_user_for_api(doc: dict[str, Any]) -> dict[str, Any]:
-    creado_en = doc.get("creado_en")
     return {
         "id": str(doc["_id"]),
         "nombre": doc["nombre"],
         "email": doc["email"],
         "rol": doc["rol"],
         "activo": bool(doc["activo"]),
-        "creado_en": creado_en.isoformat() if isinstance(creado_en, datetime) else None,
+        "creado_en": to_utc_iso(doc.get("creado_en")),
     }
 
 

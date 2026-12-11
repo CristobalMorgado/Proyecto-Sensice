@@ -68,6 +68,10 @@ class EquipoRepository(BaseRepository):
     def update_state(self, equipo_id: str | ObjectId, estado_actual: str) -> bool:
         return self.update_by_id(equipo_id, {"estado_actual": estado_actual})
 
+    def update_alert_state(self, equipo_id: str | ObjectId, estado_alertas: dict[str, Any]) -> bool:
+        """Persiste el estado anti-spam de alertas activas (último correo térmico ±6 °C y corte 220V)."""
+        return self.update_by_id(equipo_id, {"estado_alertas": dict(estado_alertas)})
+
     def update_thresholds(
         self,
         equipo_id: str | ObjectId,
@@ -174,14 +178,22 @@ class IncidenteRepository(BaseRepository):
         notificado_smtp: bool = False,
         intentos_smtp: int = 0,
         timestamp: datetime | None = None,
+        direccion_termica: str | None = None,
     ) -> ObjectId:
+        ts = timestamp or datetime.now(timezone.utc)
+        temp_val = round(float(temperatura_registrada), 2)
         document = {
             "equipo_id": equipo_id,
             "lectura_id": lectura_id,
             "usuarios_notificados": list(usuarios_notificados),
-            "timestamp": timestamp or datetime.now(timezone.utc),
+            "timestamp": ts,
             "tipo_alerta": tipo_alerta,
-            "temperatura_registrada": round(float(temperatura_registrada), 2),
+            "temperatura_registrada": temp_val,
+            "ultima_temperatura": temp_val,
+            "temp_extrema": temp_val,
+            "lecturas_en_episodio": 1,
+            "ultima_actualizacion_en": ts,
+            "direccion_termica": direccion_termica,
             "notificado_smtp": bool(notificado_smtp),
             "intentos_smtp": int(intentos_smtp),
             "estado": "ACTIVO",
@@ -197,6 +209,64 @@ class IncidenteRepository(BaseRepository):
             query={"equipo_id": equipo_id, "estado": "ACTIVO"},
             sort=[("timestamp", DESCENDING)],
         )
+
+    def get_active_by_type(
+        self, equipo_id: ObjectId, tipo_alerta: str
+    ) -> dict[str, Any] | None:
+        """Retorna el incidente ACTIVO más reciente de un tipo específico para evitar duplicados."""
+        items = self.find_many(
+            query={"equipo_id": equipo_id, "estado": "ACTIVO", "tipo_alerta": tipo_alerta},
+            sort=[("timestamp", DESCENDING)],
+            limit=1,
+        )
+        return items[0] if items else None
+
+    def actualizar_episodio_activo(
+        self,
+        incidente_id: str | ObjectId,
+        *,
+        temperatura: float,
+        temp_min: float,
+        temp_max: float,
+        timestamp: datetime | None = None,
+        direccion_termica: str | None = None,
+    ) -> bool:
+        """
+        Actualiza únicamente las métricas en curso de un episodio ACTIVO existente
+        (última lectura, pico extremo y contador) sin modificar timestamp ni valor inicial.
+        """
+        oid = self.parse_object_id(incidente_id)
+        existing = self.find_by_id(oid)
+        if not existing or existing.get("estado") != "ACTIVO":
+            return False
+
+        temp_val = round(float(temperatura), 2)
+        prev_extrema = float(
+            existing.get("temp_extrema", existing.get("temperatura_registrada", temp_val))
+        )
+        midpoint = (float(temp_min) + float(temp_max)) / 2.0
+        new_extrema = (
+            temp_val
+            if abs(temp_val - midpoint) >= abs(prev_extrema - midpoint)
+            else prev_extrema
+        )
+
+        set_fields: dict[str, Any] = {
+            "ultima_temperatura": temp_val,
+            "temp_extrema": round(new_extrema, 2),
+            "ultima_actualizacion_en": timestamp or datetime.now(timezone.utc),
+        }
+        if direccion_termica is not None:
+            set_fields["direccion_termica"] = direccion_termica
+
+        result = self.collection.update_one(
+            {"_id": oid, "estado": "ACTIVO"},
+            {
+                "$set": set_fields,
+                "$inc": {"lecturas_en_episodio": 1},
+            },
+        )
+        return result.matched_count > 0
 
     def find_by_date_range(
         self,
@@ -258,3 +328,30 @@ class IncidenteRepository(BaseRepository):
             },
         )
         return result.matched_count > 0
+
+    def marcar_atendidos_por_tipo(
+        self,
+        equipo_id: ObjectId,
+        tipo_alerta: str,
+        *,
+        usuario_id: ObjectId,
+        usuario_nombre: str,
+        nota_atencion: str = "",
+    ) -> int:
+        """
+        Atiende en bloque todos los incidentes ACTIVOS del mismo tipo para un equipo,
+        garantizando confirmación visual global en 1 solo clic (incluidos duplicados previos).
+        """
+        result = self.collection.update_many(
+            {"equipo_id": equipo_id, "tipo_alerta": tipo_alerta, "estado": "ACTIVO"},
+            {
+                "$set": {
+                    "estado": "ATENDIDO",
+                    "atendido_por": usuario_id,
+                    "atendido_por_nombre": usuario_nombre.strip(),
+                    "fecha_atencion": datetime.now(timezone.utc),
+                    "nota_atencion": (nota_atencion or "").strip()[:300],
+                }
+            },
+        )
+        return int(result.matched_count)

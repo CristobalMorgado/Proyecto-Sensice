@@ -8,6 +8,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
+from datetime import timezone
 from typing import Any
 
 import certifi
@@ -45,6 +46,8 @@ class MongoConnectionManager:
                     "connectTimeoutMS": 5000,
                     "socketTimeoutMS": 10000,
                     "retryWrites": True,
+                    "tz_aware": True,
+                    "tzinfo": timezone.utc,
                 }
                 if uri.startswith("mongodb+srv://") or "tls=true" in uri.lower():
                     client_kwargs["tls"] = True

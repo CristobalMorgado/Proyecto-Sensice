@@ -109,6 +109,17 @@ class FakeCollection:
                 return _UpdateResult(matched_count=1, modified_count=1)
         return _UpdateResult(matched_count=0, modified_count=0)
 
+    def update_many(self, query: dict[str, Any], update: dict[str, Any]) -> _UpdateResult:
+        matched = 0
+        for doc in self._docs:
+            if _matches_query(doc, query):
+                for key, value in update.get("$set", {}).items():
+                    doc[key] = deepcopy(value)
+                for key, delta in update.get("$inc", {}).items():
+                    doc[key] = doc.get(key, 0) + delta
+                matched += 1
+        return _UpdateResult(matched_count=matched, modified_count=matched)
+
     def count_documents(self, query: dict[str, Any] | None = None) -> int:
         q = query or {}
         return sum(1 for doc in self._docs if _matches_query(doc, q))

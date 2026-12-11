@@ -8,7 +8,7 @@
  */
 
 import { apiClient, ApiError } from "../core/apiClient.js";
-import { clearElement, createEl, formatChileDateTime, hideAlertBox, showAlertBox } from "../core/dom.js";
+import { clearElement, createEl, formatChileDateTime, hideAlertBox, parseUtcIso, showAlertBox } from "../core/dom.js";
 import { ModalController, showToast } from "../core/ui.js";
 
 const POLL_INTERVAL_MS = 5000;
@@ -52,9 +52,8 @@ const cryoSafeZonePlugin = {
 };
 
 function formatShortTime(isoString, includeDate = false) {
-    if (!isoString) return "";
-    const date = new Date(isoString);
-    if (Number.isNaN(date.getTime())) return "";
+    const date = parseUtcIso(isoString);
+    if (!date) return "";
     const options = includeDate
         ? { timeZone: "America/Santiago", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }
         : { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit", second: "2-digit" };
@@ -509,36 +508,54 @@ class LiveMonitorController {
         const latestTempCrit = incidents.find((i) => i.tipo_alerta === "TEMP_CRITICA");
 
         if (latestPowerCut) {
+            const count = Number(latestPowerCut.lecturas_en_episodio || 1);
             this.emergencyContainer.appendChild(
                 this.buildEmergencyBanner(
                     latestPowerCut,
                     "power",
                     "¡CORTE DE SUMINISTRO ELÉCTRICO 220V DETECTADO!",
-                    `Sensor operando con batería de respaldo desde ${formatChileDateTime(latestPowerCut.timestamp)}. Correo de emergencia ${latestPowerCut.notificado_smtp ? "enviado" : "en proceso"}.`
+                    `Operando con batería de respaldo desde ${formatChileDateTime(latestPowerCut.timestamp)} (${count} lectura${count === 1 ? "" : "s"} en episodio). Notificación por correo ${latestPowerCut.notificado_smtp ? "enviada" : "en proceso"}.`
                 )
             );
         }
 
         if (latestTempCrit) {
+            const tempActual = Number(
+                latestTempCrit.ultima_temperatura ?? latestTempCrit.temperatura_registrada
+            ).toFixed(1);
+            const tempPico = Number(
+                latestTempCrit.temp_extrema ?? latestTempCrit.temperatura_registrada
+            ).toFixed(1);
+            const count = Number(latestTempCrit.lecturas_en_episodio || 1);
+            const tituloTipo =
+                latestTempCrit.direccion_termica === "BAJA"
+                    ? `¡ALERTA DE CONGELAMIENTO (${tempActual} °C)!`
+                    : `¡ALERTA DE RUPTURA DE CADENA DE FRÍO (${tempActual} °C)!`;
             this.emergencyContainer.appendChild(
                 this.buildEmergencyBanner(
                     latestTempCrit,
                     "thermal",
-                    `¡ALERTA DE RUPTURA DE CADENA DE FRÍO (${Number(latestTempCrit.temperatura_registrada).toFixed(1)} °C)!`,
-                    `Confirmada tras 2 lecturas consecutivas fuera de umbral (${formatChileDateTime(latestTempCrit.timestamp)}). Notificación por correo ${latestTempCrit.notificado_smtp ? "despachada" : "en proceso"}.`
+                    tituloTipo,
+                    `Episodio activo desde ${formatChileDateTime(latestTempCrit.timestamp)} · Pico: ${tempPico} °C · ${count} lectura${count === 1 ? "" : "s"} agrupada${count === 1 ? "" : "s"}. Correo de alerta ${latestTempCrit.notificado_smtp ? "despachado" : "en proceso"}.`
                 )
             );
         }
 
         this.emergencyContainer.classList.remove("is-hidden");
         this.incidentsSection.classList.remove("is-hidden");
-        this.incidentsBadge.textContent = `${incidents.length} activo${incidents.length === 1 ? "" : "s"}`;
+        this.incidentsBadge.textContent = `${incidents.length} episodio${incidents.length === 1 ? "" : "s"} activo${incidents.length === 1 ? "" : "s"}`;
 
         for (const inc of incidents) {
             const tipoTexto =
                 inc.tipo_alerta === "CORTE_220V"
-                    ? "Corte Eléctrico 220V"
-                    : "Ruptura Cadena de Frío (2da lectura)";
+                    ? "Corte Eléctrico 220V (Confirmación global)"
+                    : inc.direccion_termica === "BAJA"
+                        ? "Desviación Térmica Baja / Congelamiento (Confirmación global)"
+                        : "Ruptura de Cadena de Frío (Confirmación global)";
+
+            const tempActual = Number(inc.ultima_temperatura ?? inc.temperatura_registrada).toFixed(1);
+            const tempPico = Number(inc.temp_extrema ?? inc.temperatura_registrada).toFixed(1);
+            const count = Number(inc.lecturas_en_episodio || 1);
 
             const attendBtn = createEl("button", {
                 className: "btn btn--primary btn--sm",
@@ -557,8 +574,9 @@ class LiveMonitorController {
                     createEl(
                         "div",
                         { className: "incident-card__meta" },
-                        createEl("span", { text: `Hora: ${formatChileDateTime(inc.timestamp)}` }),
-                        createEl("span", { text: `Temp: ${Number(inc.temperatura_registrada).toFixed(1)} °C` }),
+                        createEl("span", { text: `Inicio: ${formatChileDateTime(inc.timestamp)}` }),
+                        createEl("span", { text: `Actual: ${tempActual} °C (Pico: ${tempPico} °C)` }),
+                        createEl("span", { text: `Lecturas agrupadas: ${count}` }),
                         createEl("span", {
                             text: inc.notificado_smtp ? "Correo de alerta: Enviado" : "Correo de alerta: Pendiente",
                         })
@@ -603,8 +621,10 @@ class LiveMonitorController {
             incident.tipo_alerta === "CORTE_220V"
                 ? "Corte de Suministro Eléctrico 220V"
                 : "Desviación Térmica Crítica";
+        const tempActual = Number(incident.ultima_temperatura ?? incident.temperatura_registrada).toFixed(1);
+        const count = Number(incident.lecturas_en_episodio || 1);
         document.getElementById("attendIncidentSummary").textContent =
-            `${label} registrado el ${formatChileDateTime(incident.timestamp)} (${Number(incident.temperatura_registrada).toFixed(1)} °C).`;
+            `${label} iniciado el ${formatChileDateTime(incident.timestamp)} (Actual: ${tempActual} °C · ${count} lectura${count === 1 ? "" : "s"} agrupada${count === 1 ? "" : "s"}).`;
         this.attendModal.open();
     }
 
