@@ -11,11 +11,13 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.monitoring.serializers import (
+    ConnectivitySettingsSerializer,
     IncidentAttendSerializer,
     TelemetryIngestSerializer,
     ThresholdUpdateSerializer,
 )
 from apps.monitoring.services import (
+    ConnectivityWatchdogService,
     MonitorDashboardService,
     TelemetryAndAlertService,
     ThresholdService,
@@ -170,3 +172,42 @@ class ThresholdsApiView(APIView):
             actor_admin=request.sensice_user,
         )
         return Response({"equipo": updated})
+
+
+class ConnectivitySettingsApiView(APIView):
+    """Consulta de conectividad/watchdog (autenticados) y ajuste exclusivo ADMIN."""
+
+    def get_permissions(self):
+        if self.request.method == "GET":
+            return [IsSensIceAuthenticated()]
+        return [IsSensIceAdmin()]
+
+    def get(self, request: Request) -> Response:
+        service = ConnectivityWatchdogService()
+        equipo = service.equipo_repo.get_required_by_code()
+        return Response({"conectividad": service.evaluate_equipment(equipo, dispatch_async=True)})
+
+    def put(self, request: Request) -> Response:
+        serializer = ConnectivitySettingsSerializer(data=request.data)
+        if not serializer.is_valid():
+            first_err = next(iter(serializer.errors.values()))[0]
+            raise DomainValidationError(str(first_err))
+
+        service = ConnectivityWatchdogService()
+        updated = service.update_settings(
+            actor_admin=request.sensice_user,
+            timeout_segundos=serializer.validated_data.get("timeout_segundos"),
+            modo_mantenimiento=serializer.validated_data.get("modo_mantenimiento"),
+        )
+        return Response({"conectividad": updated})
+
+
+class ConnectivityAckApiView(APIView):
+    """Permite a ADMIN u OPERADOR confirmar visualmente el aviso de pérdida de señal."""
+
+    permission_classes = [IsSensIceAuthenticated]
+
+    def post(self, request: Request) -> Response:
+        service = ConnectivityWatchdogService()
+        updated = service.acknowledge_offline(actor_user=request.sensice_user)
+        return Response({"conectividad": updated})

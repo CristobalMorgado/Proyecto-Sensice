@@ -14,7 +14,9 @@ Reglas de negocio oficiales:
 from __future__ import annotations
 
 import logging
+import sys
 import threading
+import time
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -38,6 +40,32 @@ app_logger = logging.getLogger("sensice.app")
 security_logger = logging.getLogger("sensice.security")
 
 THERMAL_EMAIL_ESCALATION_DELTA_C = 6.0
+DEFAULT_OFFLINE_TIMEOUT_SECONDS = 90
+MIN_OFFLINE_TIMEOUT_SECONDS = 45
+MAX_OFFLINE_TIMEOUT_SECONDS = 3600
+WATCHDOG_POLL_INTERVAL_SECONDS = 15
+
+_watchdog_lock = threading.Lock()
+_watchdog_started = False
+
+
+def _ensure_utc(dt: datetime | None) -> datetime | None:
+    if not isinstance(dt, datetime):
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def _format_elapsed_spanish(seconds: int) -> str:
+    total = max(0, int(seconds))
+    if total < 60:
+        return f"{total} s"
+    minutes, rem_s = divmod(total, 60)
+    if minutes < 60:
+        return f"{minutes} min {rem_s} s" if rem_s else f"{minutes} min"
+    hours, rem_m = divmod(minutes, 60)
+    return f"{hours} h {rem_m} min" if rem_m else f"{hours} h"
 
 
 def serialize_incident(doc: dict[str, Any]) -> dict[str, Any]:
@@ -402,6 +430,18 @@ class TelemetryAndAlertService:
         )
         self.equipo_repo.update_state(equipo_id, estado_equipo)
 
+        # Registro de latido vivo y correo de reconexión si el nodo estaba en SIN_SENAL
+        ConnectivityWatchdogService(
+            equipo_repo=self.equipo_repo,
+            lectura_repo=self.lectura_repo,
+            usuario_repo=self.usuario_repo,
+        ).on_reading_received(
+            fresh_equipo,
+            temperatura=temperatura,
+            server_ts=server_ts,
+            dispatch_async=dispatch_async,
+        )
+
         active_users = None
         insumos_activos = None
 
@@ -694,6 +734,8 @@ class TelemetryAndAlertService:
 
 
 def serialize_equipment(doc: dict[str, Any]) -> dict[str, Any]:
+    con = doc.get("conectividad") or {}
+    timeout_seg = int(con.get("timeout_segundos", DEFAULT_OFFLINE_TIMEOUT_SECONDS))
     return {
         "id": str(doc["_id"]),
         "codigo_equipo": doc["codigo_equipo"],
@@ -706,7 +748,371 @@ def serialize_equipment(doc: dict[str, Any]) -> dict[str, Any]:
             "umbral_actualizado_por_nombre", "Configuración Inicial"
         ),
         "umbral_actualizado_en": to_utc_iso(doc.get("umbral_actualizado_en")),
+        "conectividad_timeout_segundos": timeout_seg,
+        "modo_mantenimiento": bool(con.get("modo_mantenimiento", False)),
     }
+
+
+class ConnectivityWatchdogService:
+    """
+    Supervisa el latido (heartbeat) del nodo Arduino UNO R4 WiFi para detectar caídas de
+    Wi-Fi/Hotspot o apagado completo sin quedar pegado en la última temperatura conocida.
+    """
+
+    def __init__(
+        self,
+        *,
+        equipo_repo: EquipoRepository | None = None,
+        lectura_repo: LecturaRepository | None = None,
+        usuario_repo: UsuarioRepository | None = None,
+    ) -> None:
+        self.equipo_repo = equipo_repo or EquipoRepository()
+        self.lectura_repo = lectura_repo or LecturaRepository()
+        self.usuario_repo = usuario_repo or UsuarioRepository()
+
+    def _build_offline_email(
+        self,
+        *,
+        equipo: dict[str, Any],
+        ultima_comm_utc: datetime,
+        ultima_temp: float | None,
+        elapsed_seconds: int,
+        timeout_segundos: int,
+    ) -> tuple[str, str, str]:
+        clinic_name = settings.SENSICE["CLINIC_NAME"]
+        ultima_fecha_chile = format_chile_timestamp(ultima_comm_utc)
+        temp_str = f"{ultima_temp:.1f}" if ultima_temp is not None else "--"
+        tiempo_str = _format_elapsed_spanish(elapsed_seconds)
+        context = {
+            "clinic_name": clinic_name,
+            "codigo_equipo": equipo["codigo_equipo"],
+            "nombre_equipo": equipo.get("nombre", equipo["codigo_equipo"]),
+            "ubicacion": equipo.get("ubicacion", clinic_name),
+            "ultima_fecha_chile": ultima_fecha_chile,
+            "ultima_temperatura": temp_str,
+            "tiempo_sin_pulso": tiempo_str,
+            "timeout_segundos": timeout_segundos,
+        }
+        subject = f"[SIN SEÑAL] Nodo {equipo['codigo_equipo']} dejó de reportar — {clinic_name}"
+        plain = (
+            f"ALERTA DE CONECTIVIDAD — NODO SIN SEÑAL ({clinic_name})\n"
+            f"Equipo: {context['nombre_equipo']} ({equipo['codigo_equipo']})\n"
+            f"Última lectura recibida: {ultima_fecha_chile}\n"
+            f"Última temperatura conocida: {temp_str} °C (NO corresponde al estado actual)\n"
+            f"Tiempo sin reportar: {tiempo_str} (umbral configurado: {timeout_segundos} s)\n\n"
+            "Causas probables: caída del Wi-Fi / Hotspot del celular o apagado total del nodo Arduino."
+        )
+        html = render_to_string("emails/alert_node_offline.html", context)
+        return subject, plain, html
+
+    def _build_online_email(
+        self,
+        *,
+        equipo: dict[str, Any],
+        temperatura: float,
+        server_ts: datetime,
+    ) -> tuple[str, str, str]:
+        clinic_name = settings.SENSICE["CLINIC_NAME"]
+        fecha_chile = format_chile_timestamp(server_ts)
+        temp_min = float(equipo.get("temp_min", 2.0))
+        temp_max = float(equipo.get("temp_max", 8.0))
+        context = {
+            "clinic_name": clinic_name,
+            "codigo_equipo": equipo["codigo_equipo"],
+            "nombre_equipo": equipo.get("nombre", equipo["codigo_equipo"]),
+            "fecha_chile": fecha_chile,
+            "temperatura": f"{temperatura:.1f}",
+            "temp_min": f"{temp_min:.1f}",
+            "temp_max": f"{temp_max:.1f}",
+        }
+        subject = f"[CONEXIÓN RESTAURADA] Nodo {equipo['codigo_equipo']} en línea — {clinic_name}"
+        plain = (
+            f"CONEXION RESTAURADA ({clinic_name})\n"
+            f"Equipo: {context['nombre_equipo']} ({equipo['codigo_equipo']})\n"
+            f"Fecha/Hora oficial: {fecha_chile}\n"
+            f"Temperatura actual: {context['temperatura']} °C "
+            f"(Rango: {context['temp_min']} °C a {context['temp_max']} °C)\n"
+        )
+        html = render_to_string("emails/alert_node_online.html", context)
+        return subject, plain, html
+
+    def _dispatch_email(
+        self,
+        *,
+        recipients: list[str],
+        subject: str,
+        plain_body: str,
+        html_body: str,
+        dispatch_async: bool,
+    ) -> bool | None:
+        if not recipients:
+            return False
+        if dispatch_async:
+            worker = threading.Thread(
+                target=SmtpNotificationService.send_email,
+                kwargs={
+                    "recipients": recipients,
+                    "subject": subject,
+                    "plain_body": plain_body,
+                    "html_body": html_body,
+                    "max_retries": 2,
+                    "retry_delay_seconds": 2.0,
+                },
+                daemon=True,
+            )
+            worker.start()
+            return None
+        sent, _ = SmtpNotificationService.send_email(
+            recipients=recipients,
+            subject=subject,
+            plain_body=plain_body,
+            html_body=html_body,
+            max_retries=2,
+            retry_delay_seconds=2.0,
+        )
+        return sent
+
+    def on_reading_received(
+        self,
+        equipo: dict[str, Any],
+        *,
+        temperatura: float,
+        server_ts: datetime,
+        dispatch_async: bool = True,
+    ) -> bool:
+        """Actualiza latido vivo; si estaba notificado como SIN_SENAL, despacha 1 correo de reconexión."""
+        con = equipo.get("conectividad") or {}
+        was_offline_notified = bool(con.get("sin_senal_notificado", False))
+        modo_mantenimiento = bool(con.get("modo_mantenimiento", False))
+
+        self.equipo_repo.record_heartbeat(
+            equipo["_id"], timestamp=server_ts, temperatura=temperatura
+        )
+
+        if was_offline_notified and not modo_mantenimiento:
+            active_users = self.usuario_repo.list_active_alert_recipients()
+            recipient_emails = [u["email"] for u in active_users]
+            subject, plain_body, html_body = self._build_online_email(
+                equipo=equipo, temperatura=temperatura, server_ts=server_ts
+            )
+            self._dispatch_email(
+                recipients=recipient_emails,
+                subject=subject,
+                plain_body=plain_body,
+                html_body=html_body,
+                dispatch_async=dispatch_async,
+            )
+            security_logger.info(
+                "CONEXION RESTAURADA en %s: temp=%.2f°C destinatarios=%d",
+                equipo["codigo_equipo"],
+                temperatura,
+                len(recipient_emails),
+            )
+            return True
+        return False
+
+    def evaluate_equipment(
+        self,
+        equipo: dict[str, Any],
+        latest_reading: dict[str, Any] | None = None,
+        *,
+        now_utc: datetime | None = None,
+        dispatch_async: bool = True,
+    ) -> dict[str, Any]:
+        """Evalúa conectividad en vivo y dispara 1 solo aviso/correo atómico si supera timeout_segundos."""
+        now = _ensure_utc(now_utc) or datetime.now(timezone.utc)
+        con = dict(equipo.get("conectividad") or {})
+        timeout_segundos = int(con.get("timeout_segundos", DEFAULT_OFFLINE_TIMEOUT_SECONDS))
+        modo_mantenimiento = bool(con.get("modo_mantenimiento", False))
+
+        if latest_reading is None:
+            latest_docs = self.lectura_repo.get_latest(equipo["_id"], limit=1)
+            latest_reading = latest_docs[0] if latest_docs else None
+
+        ultima_comm = _ensure_utc(con.get("ultima_comunicacion_en"))
+        if ultima_comm is None and latest_reading is not None:
+            ultima_comm = _ensure_utc(latest_reading.get("timestamp"))
+
+        ultima_temp = con.get("ultima_temperatura")
+        if ultima_temp is None and latest_reading is not None:
+            ultima_temp = round(float(latest_reading.get("temperatura", 0.0)), 2)
+
+        if ultima_comm is None:
+            return {
+                "estado": "MANTENIMIENTO" if modo_mantenimiento else "ESPERANDO",
+                "online": False,
+                "timeout_segundos": timeout_segundos,
+                "modo_mantenimiento": modo_mantenimiento,
+                "ultima_comunicacion_en": None,
+                "ultima_temperatura": None,
+                "segundos_sin_pulso": None,
+                "sin_senal_desde": None,
+                "sin_senal_notificado": False,
+                "sin_senal_confirmado": False,
+                "sin_senal_confirmado_por": None,
+                "mantenimiento_actualizado_por": con.get("mantenimiento_actualizado_por"),
+                "mantenimiento_actualizado_en": to_utc_iso(con.get("mantenimiento_actualizado_en")),
+            }
+
+        elapsed = max(0, int((now - ultima_comm).total_seconds()))
+        is_stale = elapsed >= timeout_segundos
+
+        if is_stale:
+            if modo_mantenimiento:
+                self.equipo_repo.claim_offline_transition(
+                    equipo["_id"], sin_senal_desde=now, notify_email=False
+                )
+            else:
+                claimed = self.equipo_repo.claim_offline_transition(
+                    equipo["_id"], sin_senal_desde=now, notify_email=True
+                )
+                if claimed:
+                    active_users = self.usuario_repo.list_active_alert_recipients()
+                    recipient_emails = [u["email"] for u in active_users]
+                    subject, plain_body, html_body = self._build_offline_email(
+                        equipo=equipo,
+                        ultima_comm_utc=ultima_comm,
+                        ultima_temp=ultima_temp,
+                        elapsed_seconds=elapsed,
+                        timeout_segundos=timeout_segundos,
+                    )
+                    self._dispatch_email(
+                        recipients=recipient_emails,
+                        subject=subject,
+                        plain_body=plain_body,
+                        html_body=html_body,
+                        dispatch_async=dispatch_async,
+                    )
+                    security_logger.warning(
+                        "NODO SIN SENAL en %s: sin pulsos hace %ds (umbral=%ds) destinatarios=%d",
+                        equipo["codigo_equipo"],
+                        elapsed,
+                        timeout_segundos,
+                        len(recipient_emails),
+                    )
+            fresh = self.equipo_repo.find_by_id(equipo["_id"]) or equipo
+            con = dict(fresh.get("conectividad") or con)
+
+        estado = (
+            "MANTENIMIENTO"
+            if (is_stale and modo_mantenimiento)
+            else ("SIN_SENAL" if is_stale else "ONLINE")
+        )
+        return {
+            "estado": estado,
+            "online": not is_stale,
+            "timeout_segundos": timeout_segundos,
+            "modo_mantenimiento": modo_mantenimiento,
+            "ultima_comunicacion_en": to_utc_iso(ultima_comm),
+            "ultima_temperatura": ultima_temp,
+            "segundos_sin_pulso": elapsed,
+            "sin_senal_desde": to_utc_iso(con.get("sin_senal_desde")) if is_stale else None,
+            "sin_senal_notificado": bool(con.get("sin_senal_notificado", False)) if is_stale else False,
+            "sin_senal_confirmado": bool(con.get("sin_senal_confirmado", False)) if is_stale else False,
+            "sin_senal_confirmado_por": con.get("sin_senal_confirmado_por") if is_stale else None,
+            "mantenimiento_actualizado_por": con.get("mantenimiento_actualizado_por"),
+            "mantenimiento_actualizado_en": to_utc_iso(con.get("mantenimiento_actualizado_en")),
+        }
+
+    def acknowledge_offline(
+        self, *, actor_user: dict[str, Any], codigo_equipo: str | None = None
+    ) -> dict[str, Any]:
+        equipo = self.equipo_repo.get_required_by_code(codigo_equipo)
+        self.equipo_repo.acknowledge_offline(
+            equipo["_id"], usuario_nombre=actor_user["nombre"]
+        )
+        security_logger.info(
+            "Aviso SIN_SENAL de %s confirmado por %s (%s).",
+            equipo["codigo_equipo"],
+            actor_user["email"],
+            actor_user["rol"],
+        )
+        refreshed = self.equipo_repo.find_by_id(equipo["_id"]) or equipo
+        return self.evaluate_equipment(refreshed, dispatch_async=True)
+
+    def update_settings(
+        self,
+        *,
+        actor_admin: dict[str, Any],
+        timeout_segundos: int | None = None,
+        modo_mantenimiento: bool | None = None,
+        codigo_equipo: str | None = None,
+    ) -> dict[str, Any]:
+        if timeout_segundos is not None:
+            if (
+                timeout_segundos < MIN_OFFLINE_TIMEOUT_SECONDS
+                or timeout_segundos > MAX_OFFLINE_TIMEOUT_SECONDS
+            ):
+                raise DomainValidationError(
+                    f"El tiempo sin señal debe estar entre {MIN_OFFLINE_TIMEOUT_SECONDS} y "
+                    f"{MAX_OFFLINE_TIMEOUT_SECONDS} segundos."
+                )
+
+        equipo = self.equipo_repo.get_required_by_code(codigo_equipo)
+        self.equipo_repo.update_connectivity_settings(
+            equipo["_id"],
+            timeout_segundos=timeout_segundos,
+            modo_mantenimiento=modo_mantenimiento,
+            admin_name=actor_admin["nombre"],
+        )
+        security_logger.info(
+            "ADMIN %s actualizó conectividad de %s (timeout=%s, mantenimiento=%s).",
+            actor_admin["email"],
+            equipo["codigo_equipo"],
+            timeout_segundos,
+            modo_mantenimiento,
+        )
+        refreshed = self.equipo_repo.find_by_id(equipo["_id"]) or equipo
+        return self.evaluate_equipment(refreshed, dispatch_async=True)
+
+    def check_all_equipment(self, *, dispatch_async: bool = False) -> None:
+        """Verifica todos los equipos registrados (usado por el hilo Watchdog de fondo)."""
+        try:
+            equipos = self.equipo_repo.find_many()
+        except Exception as exc:
+            app_logger.debug("Watchdog omitido temporalmente: %s", exc.__class__.__name__)
+            return
+        for equipo in equipos:
+            try:
+                self.evaluate_equipment(equipo, dispatch_async=dispatch_async)
+            except Exception as exc:
+                app_logger.error(
+                    "Error en watchdog de conectividad para %s: %s",
+                    equipo.get("codigo_equipo"),
+                    exc.__class__.__name__,
+                )
+
+
+def _watchdog_loop() -> None:
+    # Espera breve inicial tras el arranque de Gunicorn/Django
+    time.sleep(10)
+    while True:
+        try:
+            if settings.SENSICE.get("MONGODB_URI"):
+                ConnectivityWatchdogService().check_all_equipment(dispatch_async=False)
+        except Exception as exc:
+            app_logger.debug("Iteración watchdog omitida: %s", exc.__class__.__name__)
+        time.sleep(WATCHDOG_POLL_INTERVAL_SECONDS)
+
+
+def start_connectivity_watchdog_daemon() -> bool:
+    """Inicia una única vez el hilo daemon Watchdog en procesos de servidor web reales."""
+    global _watchdog_started
+    blocked_cmds = {"test", "check", "collectstatic", "seed_sensice", "makemigrations", "migrate", "shell"}
+    if any(cmd in sys.argv for cmd in blocked_cmds):
+        return False
+
+    with _watchdog_lock:
+        if _watchdog_started:
+            return False
+        _watchdog_started = True
+        worker = threading.Thread(
+            target=_watchdog_loop,
+            name="sensice-connectivity-watchdog",
+            daemon=True,
+        )
+        worker.start()
+        return True
 
 
 def serialize_reading(doc: dict[str, Any]) -> dict[str, Any]:
@@ -761,7 +1167,18 @@ class MonitorDashboardService:
             raw_series = self.lectura_repo.get_latest(equipo_id, limit=36)
 
         latest_docs = self.lectura_repo.get_latest(equipo_id, limit=1)
-        ultima_lectura = serialize_reading(latest_docs[0]) if latest_docs else None
+        latest_raw = latest_docs[0] if latest_docs else None
+        ultima_lectura = serialize_reading(latest_raw) if latest_raw else None
+
+        conectividad = ConnectivityWatchdogService(
+            equipo_repo=self.equipo_repo,
+            lectura_repo=self.lectura_repo,
+        ).evaluate_equipment(
+            equipo,
+            latest_reading=latest_raw,
+            now_utc=now_utc,
+            dispatch_async=True,
+        )
 
         # Orden cronológico ascendente para Chart.js (izquierda -> derecha)
         ordered_series = [serialize_reading(doc) for doc in reversed(raw_series)]
@@ -785,8 +1202,9 @@ class MonitorDashboardService:
 
         return {
             "window": selected_window,
-            "server_time": now_utc.isoformat(),
+            "server_time": to_utc_iso(now_utc),
             "equipo": serialize_equipment(equipo),
+            "conectividad": conectividad,
             "ultima_lectura": ultima_lectura,
             "series": ordered_series,
             "stats": stats,

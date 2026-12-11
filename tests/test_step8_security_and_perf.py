@@ -41,6 +41,13 @@ class Step8SecurityAndPerformanceTests(SimpleTestCase):
         self.patcher.start()
         self.addCleanup(self.patcher.stop)
 
+        self.mail_patcher = patch(
+            "core.notifications.smtp_service.SmtpNotificationService.send_email",
+            return_value=(True, 1),
+        )
+        self.mail_patcher.start()
+        self.addCleanup(self.mail_patcher.stop)
+
         self.user_repo = UsuarioRepository(database=self.fake_db)
         self.equipo_repo = EquipoRepository(database=self.fake_db)
         self.insumo_repo = InsumoRepository(database=self.fake_db)

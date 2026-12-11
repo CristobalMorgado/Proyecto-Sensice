@@ -60,6 +60,18 @@ function formatShortTime(isoString, includeDate = false) {
     return date.toLocaleString("es-CL", options);
 }
 
+function formatElapsed(seconds) {
+    if (seconds === null || seconds === undefined || !Number.isFinite(Number(seconds))) return "--";
+    const total = Math.max(0, Math.floor(Number(seconds)));
+    if (total < 60) return `${total} s`;
+    const mins = Math.floor(total / 60);
+    const remS = total % 60;
+    if (mins < 60) return remS ? `${mins} min ${remS} s` : `${mins} min`;
+    const hrs = Math.floor(mins / 60);
+    const remM = mins % 60;
+    return remM ? `${hrs} h ${remM} min` : `${hrs} h`;
+}
+
 class LiveMonitorController {
     constructor() {
         this.heroCard = document.getElementById("monitorHeroCard");
@@ -80,6 +92,10 @@ class LiveMonitorController {
         this.emergencyContainer = document.getElementById("emergencyContainer");
         this.statusDot = document.getElementById("statusDot");
         this.statusBadge = document.getElementById("statusBadge");
+        this.connectivityBadge = document.getElementById("connectivityBadge");
+        this.btnToggleMaintenance = document.getElementById("btnToggleMaintenance");
+        this.liveRefreshPill = document.getElementById("liveRefreshPill");
+        this.currentConnectivity = null;
         this.equipmentTitle = document.getElementById("equipmentTitle");
         this.equipmentLocation = document.getElementById("equipmentLocation");
         this.lastTimestamp = document.getElementById("lastTimestamp");
@@ -173,6 +189,7 @@ class LiveMonitorController {
         });
 
         this.attendForm?.addEventListener("submit", (event) => this.handleAttendSubmit(event));
+        this.btnToggleMaintenance?.addEventListener("click", () => this.handleToggleMaintenance());
 
         document.addEventListener("visibilitychange", () => {
             if (document.visibilityState === "visible") {
@@ -318,6 +335,7 @@ class LiveMonitorController {
     renderSnapshot(data) {
         const {
             equipo,
+            conectividad,
             ultima_lectura,
             series,
             stats,
@@ -326,14 +344,54 @@ class LiveMonitorController {
             server_time,
         } = data;
         const estado = equipo.estado_actual || "OPTIMO";
+        const conn = conectividad || { estado: "ONLINE", online: true, modo_mantenimiento: false };
+        this.currentConnectivity = conn;
+        const isOffline = conn.estado === "SIN_SENAL";
+        const isMaintenance = Boolean(conn.modo_mantenimiento);
 
         this.equipmentTitle.textContent = `${equipo.nombre} (${equipo.codigo_equipo})`;
         this.equipmentLocation.textContent = equipo.ubicacion || "";
         this.activeRangeText.textContent = `${equipo.temp_min.toFixed(1)} °C a ${equipo.temp_max.toFixed(1)} °C`;
         this.thresholdAuditText.textContent = `(Ajustado por: ${equipo.umbral_actualizado_por_nombre})`;
 
+        if (this.connectivityBadge) {
+            if (isOffline) {
+                this.connectivityBadge.className = "badge badge--offline";
+                this.connectivityBadge.textContent = `SIN SEÑAL · hace ${formatElapsed(conn.segundos_sin_pulso)}`;
+            } else if (isMaintenance) {
+                this.connectivityBadge.className = "badge badge--warn";
+                this.connectivityBadge.textContent = "MANTENIMIENTO";
+            } else if (conn.estado === "ESPERANDO") {
+                this.connectivityBadge.className = "badge badge--ice";
+                this.connectivityBadge.textContent = "EN ESPERA";
+            } else {
+                this.connectivityBadge.className = "badge badge--ok";
+                this.connectivityBadge.textContent = "SENSOR EN LÍNEA";
+            }
+        }
+
+        if (this.btnToggleMaintenance) {
+            this.btnToggleMaintenance.textContent = isMaintenance
+                ? "Modo Mantenimiento: ON"
+                : "Modo Mantenimiento: OFF";
+            this.btnToggleMaintenance.classList.toggle("maintenance-toggle-btn--active", isMaintenance);
+        }
+
+        if (this.liveRefreshPill) {
+            this.liveRefreshPill.className = isOffline
+                ? "live-pill live-pill--offline"
+                : isMaintenance
+                ? "live-pill live-pill--maintenance"
+                : "live-pill live-pill--aurora";
+        }
         if (this.liveRefreshText) {
-            this.liveRefreshText.textContent = `En vivo · ${formatShortTime(server_time || new Date().toISOString())}`;
+            if (isOffline) {
+                this.liveRefreshText.textContent = `Sin señal · hace ${formatElapsed(conn.segundos_sin_pulso)}`;
+            } else if (isMaintenance) {
+                this.liveRefreshText.textContent = "Mantenimiento (avisos pausados)";
+            } else {
+                this.liveRefreshText.textContent = `En vivo · ${formatShortTime(server_time || new Date().toISOString())}`;
+            }
         }
 
         const themeKey = estado === "CRITICO" ? "critical" : estado === "PREVENTIVO" ? "warn" : "ok";
@@ -348,13 +406,18 @@ class LiveMonitorController {
             this.tempGaugeArc.setAttribute("class", `temp-gauge__arc temp-gauge__arc--${themeKey}`);
         }
         if (this.tempZoneHint) {
-            this.tempZoneHint.className = `monitor-readout__hint monitor-readout__hint--${themeKey}`;
-            this.tempZoneHint.textContent =
-                themeKey === "critical"
-                    ? "Desviación crítica activa"
-                    : themeKey === "warn"
-                    ? "1ra lectura fuera de umbral"
-                    : "Estable en zona segura";
+            if (isOffline) {
+                this.tempZoneHint.className = "monitor-readout__hint monitor-readout__hint--offline";
+                this.tempZoneHint.textContent = "Sin señal · última lectura conocida (no es actual)";
+            } else {
+                this.tempZoneHint.className = `monitor-readout__hint monitor-readout__hint--${themeKey}`;
+                this.tempZoneHint.textContent =
+                    themeKey === "critical"
+                        ? "Desviación crítica activa"
+                        : themeKey === "warn"
+                        ? "1ra lectura fuera de umbral"
+                        : "Estable en zona segura";
+            }
         }
         this.preventiveNotice.classList.toggle("is-hidden", estado !== "PREVENTIVO");
 
@@ -372,15 +435,23 @@ class LiveMonitorController {
             this.powerStatusDisplay.className = isPowerCut
                 ? "power-indicator power-indicator--warn"
                 : "power-indicator power-indicator--ok";
-            this.powerStatusDisplay.textContent = isPowerCut
+            this.powerStatusDisplay.textContent = isOffline
+                ? "Sin comunicación con el nodo"
+                : isPowerCut
                 ? "Batería Respaldo (CORTE 220V)"
                 : "Red Normal (220V)";
             if (this.powerBadgePill) {
-                this.powerBadgePill.className = isPowerCut ? "badge badge--warn" : "badge badge--ok";
-                this.powerBadgePill.textContent = isPowerCut ? "BATERÍA" : "220V OK";
+                this.powerBadgePill.className = isOffline
+                    ? "badge badge--offline"
+                    : isPowerCut
+                    ? "badge badge--warn"
+                    : "badge badge--ok";
+                this.powerBadgePill.textContent = isOffline ? "SIN SEÑAL" : isPowerCut ? "BATERÍA" : "220V OK";
             }
             if (this.powerSubHint) {
-                this.powerSubHint.textContent = isPowerCut
+                this.powerSubHint.textContent = isOffline
+                    ? "Verifica Wi-Fi / Hotspot o batería del Arduino"
+                    : isPowerCut
                     ? "Corte 220V detectado · Respaldo activo"
                     : "Suministro eléctrico estable";
             }
@@ -411,7 +482,7 @@ class LiveMonitorController {
         this.currentThemeKey = themeKey;
 
         this.renderVisibleChartSlice();
-        this.renderEmergencyBannersAndIncidents(incidentes_activos || []);
+        this.renderEmergencyBannersAndIncidents(incidentes_activos || [], conn);
     }
 
     renderVisibleChartSlice() {
@@ -494,12 +565,28 @@ class LiveMonitorController {
         this.chart.update("none");
     }
 
-    renderEmergencyBannersAndIncidents(incidents) {
+    renderEmergencyBannersAndIncidents(incidents, conn = null) {
         clearElement(this.emergencyContainer);
         clearElement(this.incidentsList);
 
+        const showOfflineBanner =
+            conn && conn.estado === "SIN_SENAL" && !conn.sin_senal_confirmado;
+
+        if (showOfflineBanner) {
+            const tempTxt =
+                conn.ultima_temperatura !== null && conn.ultima_temperatura !== undefined
+                    ? `${Number(conn.ultima_temperatura).toFixed(1)} °C`
+                    : "-- °C";
+            this.emergencyContainer.appendChild(
+                this.buildOfflineBanner(
+                    "¡NODO SIN SEÑAL — SIN NUEVAS LECTURAS!",
+                    `Sin nuevos registros hace ${formatElapsed(conn.segundos_sin_pulso)} (última lectura conocida: ${tempTxt} el ${formatChileDateTime(conn.ultima_comunicacion_en)}). Posible caída de Wi-Fi/Hotspot o apagado completo del Arduino.`
+                )
+            );
+        }
+
         if (incidents.length === 0) {
-            this.emergencyContainer.classList.add("is-hidden");
+            this.emergencyContainer.classList.toggle("is-hidden", !showOfflineBanner);
             this.incidentsSection.classList.add("is-hidden");
             return;
         }
@@ -585,6 +672,67 @@ class LiveMonitorController {
                 attendBtn
             );
             this.incidentsList.appendChild(card);
+        }
+    }
+
+    buildOfflineBanner(title, description) {
+        const btnAck = createEl("button", {
+            className: "btn btn--secondary btn--sm",
+            text: "Confirmar Aviso Sin Señal",
+            attrs: { type: "button" },
+        });
+        btnAck.addEventListener("click", async () => {
+            btnAck.disabled = true;
+            try {
+                await apiClient.post("monitor/connectivity/ack/", {});
+                showToast("Aviso de pérdida de señal confirmado.", "info");
+                await this.fetchLiveSnapshot();
+            } catch (err) {
+                showToast(
+                    err instanceof ApiError ? err.message : "No se pudo confirmar el aviso.",
+                    "error"
+                );
+                btnAck.disabled = false;
+            }
+        });
+
+        return createEl(
+            "div",
+            { className: "emergency-banner emergency-banner--offline", attrs: { role: "alert" } },
+            createEl(
+                "div",
+                { className: "emergency-banner__head" },
+                createEl(
+                    "div",
+                    {},
+                    createEl("h3", { className: "emergency-banner__title", text: title }),
+                    createEl("p", { className: "emergency-banner__desc", text: description })
+                )
+            ),
+            createEl("div", { className: "emergency-banner__actions" }, btnAck)
+        );
+    }
+
+    async handleToggleMaintenance() {
+        if (!this.btnToggleMaintenance || !this.currentConnectivity) return;
+        const nextValue = !Boolean(this.currentConnectivity.modo_mantenimiento);
+        this.btnToggleMaintenance.disabled = true;
+        try {
+            await apiClient.put("monitor/connectivity/", { modo_mantenimiento: nextValue });
+            showToast(
+                nextValue
+                    ? "Modo Mantenimiento activado: correos por 'Sin Señal' pausados."
+                    : "Vigilancia de conectividad reactivada.",
+                nextValue ? "info" : "success"
+            );
+            await this.fetchLiveSnapshot();
+        } catch (err) {
+            showToast(
+                err instanceof ApiError ? err.message : "No se pudo cambiar el modo mantenimiento.",
+                "error"
+            );
+        } finally {
+            this.btnToggleMaintenance.disabled = false;
         }
     }
 

@@ -26,9 +26,30 @@ class _UpdateResult:
     modified_count: int
 
 
+def _get_nested(doc: dict[str, Any], dotted_key: str) -> Any:
+    current: Any = doc
+    for part in dotted_key.split("."):
+        if not isinstance(current, dict) or part not in current:
+            return None
+        current = current[part]
+    return current
+
+
+def _set_nested(doc: dict[str, Any], dotted_key: str, value: Any) -> None:
+    parts = dotted_key.split(".")
+    current = doc
+    for part in parts[:-1]:
+        nxt = current.get(part)
+        if not isinstance(nxt, dict):
+            nxt = {}
+            current[part] = nxt
+        current = nxt
+    current[parts[-1]] = deepcopy(value)
+
+
 def _matches_query(doc: dict[str, Any], query: dict[str, Any]) -> bool:
     for key, expected in query.items():
-        actual = doc.get(key)
+        actual = _get_nested(doc, key) if "." in key else doc.get(key)
         if isinstance(expected, dict):
             for op, operand in expected.items():
                 if op == "$gte" and (actual is None or actual < operand):
@@ -103,7 +124,10 @@ class FakeCollection:
         for doc in self._docs:
             if _matches_query(doc, query):
                 for key, value in update.get("$set", {}).items():
-                    doc[key] = deepcopy(value)
+                    if "." in key:
+                        _set_nested(doc, key, value)
+                    else:
+                        doc[key] = deepcopy(value)
                 for key, delta in update.get("$inc", {}).items():
                     doc[key] = doc.get(key, 0) + delta
                 return _UpdateResult(matched_count=1, modified_count=1)
@@ -114,7 +138,10 @@ class FakeCollection:
         for doc in self._docs:
             if _matches_query(doc, query):
                 for key, value in update.get("$set", {}).items():
-                    doc[key] = deepcopy(value)
+                    if "." in key:
+                        _set_nested(doc, key, value)
+                    else:
+                        doc[key] = deepcopy(value)
                 for key, delta in update.get("$inc", {}).items():
                     doc[key] = doc.get(key, 0) + delta
                 matched += 1

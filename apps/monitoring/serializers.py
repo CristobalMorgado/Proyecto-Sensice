@@ -78,3 +78,17 @@ class ThresholdUpdateSerializer(serializers.Serializer):
                 "La temperatura mínima debe ser estrictamente menor que la máxima."
             )
         return attrs
+
+
+class ConnectivitySettingsSerializer(serializers.Serializer):
+    """Valida configuración del Watchdog Sin Señal y Modo Mantenimiento (exclusivo ADMIN)."""
+
+    timeout_segundos = serializers.IntegerField(min_value=45, max_value=3600, required=False)
+    modo_mantenimiento = serializers.BooleanField(required=False)
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        if "timeout_segundos" not in attrs and "modo_mantenimiento" not in attrs:
+            raise serializers.ValidationError(
+                "Debes indicar 'timeout_segundos' o 'modo_mantenimiento'."
+            )
+        return attrs

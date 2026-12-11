@@ -4,7 +4,7 @@
 {% block title %}Monitor en Vivo | SensIce{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=9">
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=10">
 {% endblock %}
 
 {% block app_content %}
@@ -19,6 +19,7 @@
                 <span id="statusDot" class="status-dot status-dot--ok" aria-hidden="true"></span>
                 <h1 id="equipmentTitle" class="monitor-hero__title">Refrigerador Principal ({{ SENSICE_EQUIPMENT_CODE }})</h1>
                 <span id="statusBadge" class="badge badge--ok">CARGANDO...</span>
+                <span id="connectivityBadge" class="badge badge--ice">CONECTANDO...</span>
             </div>
 
             <p id="equipmentLocation" class="card__subtitle">{{ SENSICE_CLINIC_NAME }}</p>
@@ -31,6 +32,16 @@
                     Rango seguro: <strong id="activeRangeText">2.0 °C a 8.0 °C</strong>
                 </span>
                 <span id="thresholdAuditText" class="form-hint"></span>
+                {% if SENSICE_CURRENT_USER.rol == "ADMIN" %}
+                <button
+                    type="button"
+                    id="btnToggleMaintenance"
+                    class="btn btn--secondary btn--sm maintenance-toggle-btn"
+                    title="Pausa o reanuda los avisos por correo cuando apagas el Arduino para mantenimiento"
+                >
+                    Modo Mantenimiento: OFF
+                </button>
+                {% endif %}
             </div>
 
             <div id="preventiveNotice" class="alert-box alert-box--warn is-hidden" role="status">
@@ -221,5 +232,5 @@
 
 {% block page_js %}
 <script src="{% static 'vendor/chart.umd.min.js' %}?v=6"></script>
-<script type="module" src="{% static 'js/pages/monitor.js' %}?v=7"></script>
+<script type="module" src="{% static 'js/pages/monitor.js' %}?v=8"></script>
 {% endblock %}

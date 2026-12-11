@@ -23,18 +23,36 @@ class ThresholdsPageController {
         this.auditUpdatedAt = document.getElementById("auditUpdatedAt");
         this.equipStatus = document.getElementById("thresholdEquipStatus");
 
+        this.formConn = document.getElementById("formConnectivity");
+        this.inputTimeout = document.getElementById("connectivityTimeout");
+        this.checkMaintenance = document.getElementById("connectivityMaintenance");
+        this.connErrorBox = document.getElementById("connectivityError");
+        this.saveConnBtn = document.getElementById("btnSaveConnectivity");
+        this.connBadge = document.getElementById("connectivityConfigBadge");
+
         this.bindEvents();
         this.loadThresholds();
+        this.loadConnectivity();
     }
 
     bindEvents() {
         this.form?.addEventListener("submit", (event) => this.handleSave(event));
+        this.formConn?.addEventListener("submit", (event) => this.handleSaveConnectivity(event));
 
         document.querySelectorAll("[data-preset-min]").forEach((btn) => {
             btn.addEventListener("click", () => {
                 this.inputMin.value = btn.getAttribute("data-preset-min") || "2.0";
                 this.inputMax.value = btn.getAttribute("data-preset-max") || "8.0";
                 this.hideError();
+            });
+        });
+
+        document.querySelectorAll("[data-preset-timeout]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                if (this.inputTimeout) {
+                    this.inputTimeout.value = btn.getAttribute("data-preset-timeout") || "90";
+                }
+                hideAlertBox(this.connErrorBox);
             });
         });
     }
@@ -102,6 +120,69 @@ class ThresholdsPageController {
             );
         } finally {
             this.saveBtn.disabled = false;
+        }
+    }
+
+    renderConnectivity(conn) {
+        if (!conn) return;
+        if (this.inputTimeout) this.inputTimeout.value = String(conn.timeout_segundos ?? 90);
+        if (this.checkMaintenance) this.checkMaintenance.checked = Boolean(conn.modo_mantenimiento);
+        if (this.connBadge) {
+            if (conn.estado === "SIN_SENAL") {
+                this.connBadge.className = "badge badge--offline";
+                this.connBadge.textContent = "SIN SEÑAL";
+            } else if (conn.modo_mantenimiento) {
+                this.connBadge.className = "badge badge--warn";
+                this.connBadge.textContent = "MANTENIMIENTO";
+            } else if (conn.online) {
+                this.connBadge.className = "badge badge--ok";
+                this.connBadge.textContent = "EN LÍNEA";
+            } else {
+                this.connBadge.className = "badge badge--ice";
+                this.connBadge.textContent = "EN ESPERA";
+            }
+        }
+    }
+
+    async loadConnectivity() {
+        if (!this.formConn) return;
+        try {
+            const res = await apiClient.get("monitor/connectivity/");
+            if (res.conectividad) this.renderConnectivity(res.conectividad);
+        } catch (err) {
+            showAlertBox(
+                this.connErrorBox,
+                err instanceof ApiError ? err.message : "No se pudo cargar la configuración de conectividad."
+            );
+        }
+    }
+
+    async handleSaveConnectivity(event) {
+        event.preventDefault();
+        hideAlertBox(this.connErrorBox);
+
+        const timeoutSec = Number.parseInt(this.inputTimeout?.value || "", 10);
+        const maintenance = Boolean(this.checkMaintenance?.checked);
+        if (!Number.isFinite(timeoutSec) || timeoutSec < 45 || timeoutSec > 3600) {
+            showAlertBox(this.connErrorBox, "El tiempo sin señal debe estar entre 45 y 3600 segundos.");
+            return;
+        }
+
+        this.saveConnBtn.disabled = true;
+        try {
+            const res = await apiClient.put("monitor/connectivity/", {
+                timeout_segundos: timeoutSec,
+                modo_mantenimiento: maintenance,
+            });
+            this.renderConnectivity(res.conectividad);
+            showToast("Configuración de conectividad actualizada.", "success");
+        } catch (err) {
+            showAlertBox(
+                this.connErrorBox,
+                err instanceof ApiError ? err.message : "No se pudo guardar la configuración."
+            );
+        } finally {
+            this.saveConnBtn.disabled = false;
         }
     }
 }

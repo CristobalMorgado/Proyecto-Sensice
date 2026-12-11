@@ -30,6 +30,13 @@ class Step5DashboardAndThresholdsTests(SimpleTestCase):
         self.db_patcher.start()
         self.addCleanup(self.db_patcher.stop)
 
+        self.mail_patcher = patch(
+            "core.notifications.smtp_service.SmtpNotificationService.send_email",
+            return_value=(True, 1),
+        )
+        self.mail_patcher.start()
+        self.addCleanup(self.mail_patcher.stop)
+
         self.user_repo = UsuarioRepository(database=self.db)
         self.equipo_repo = EquipoRepository(database=self.db)
         self.lectura_repo = LecturaRepository(database=self.db)

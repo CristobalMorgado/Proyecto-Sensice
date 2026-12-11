@@ -72,6 +72,112 @@ class EquipoRepository(BaseRepository):
         """Persiste el estado anti-spam de alertas activas (último correo térmico ±6 °C y corte 220V)."""
         return self.update_by_id(equipo_id, {"estado_alertas": dict(estado_alertas)})
 
+    def record_heartbeat(
+        self,
+        equipo_id: str | ObjectId,
+        *,
+        timestamp: datetime,
+        temperatura: float,
+    ) -> bool:
+        """Registra pulso vivo del nodo IoT sin sobreescribir timeout ni modo mantenimiento."""
+        oid = self.parse_object_id(equipo_id)
+        result = self.collection.update_one(
+            {"_id": oid},
+            {
+                "$set": {
+                    "conectividad.online": True,
+                    "conectividad.ultima_comunicacion_en": timestamp,
+                    "conectividad.ultima_temperatura": round(float(temperatura), 2),
+                    "conectividad.sin_senal_desde": None,
+                    "conectividad.sin_senal_notificado": False,
+                    "conectividad.sin_senal_confirmado": False,
+                    "conectividad.sin_senal_confirmado_por": None,
+                }
+            },
+        )
+        return result.matched_count > 0
+
+    def claim_offline_transition(
+        self,
+        equipo_id: str | ObjectId,
+        *,
+        sin_senal_desde: datetime,
+        notify_email: bool,
+    ) -> bool:
+        """
+        Reclama atómicamente la transición a SIN_SENAL para evitar correos duplicados
+        cuando Gunicorn corre múltiples workers o el dashboard refresca en paralelo.
+        """
+        oid = self.parse_object_id(equipo_id)
+        if notify_email:
+            result = self.collection.update_one(
+                {"_id": oid, "conectividad.sin_senal_notificado": {"$ne": True}},
+                {
+                    "$set": {
+                        "conectividad.online": False,
+                        "conectividad.sin_senal_desde": sin_senal_desde,
+                        "conectividad.sin_senal_notificado": True,
+                        "conectividad.sin_senal_confirmado": False,
+                        "conectividad.sin_senal_confirmado_por": None,
+                    }
+                },
+            )
+            return result.modified_count == 1
+
+        # En modo mantenimiento marca offline visualmente sin disparar correo
+        result = self.collection.update_one(
+            {"_id": oid, "conectividad.online": {"$ne": False}},
+            {
+                "$set": {
+                    "conectividad.online": False,
+                    "conectividad.sin_senal_desde": sin_senal_desde,
+                }
+            },
+        )
+        return result.modified_count == 1
+
+    def acknowledge_offline(
+        self, equipo_id: str | ObjectId, *, usuario_nombre: str
+    ) -> bool:
+        """Permite al operador confirmar el aviso visual de pérdida de señal."""
+        oid = self.parse_object_id(equipo_id)
+        result = self.collection.update_one(
+            {"_id": oid},
+            {
+                "$set": {
+                    "conectividad.sin_senal_confirmado": True,
+                    "conectividad.sin_senal_confirmado_por": usuario_nombre.strip(),
+                }
+            },
+        )
+        return result.matched_count > 0
+
+    def update_connectivity_settings(
+        self,
+        equipo_id: str | ObjectId,
+        *,
+        timeout_segundos: int | None = None,
+        modo_mantenimiento: bool | None = None,
+        admin_name: str,
+    ) -> bool:
+        """Actualiza timeout del watchdog y/o modo mantenimiento (exclusivo ADMIN)."""
+        oid = self.parse_object_id(equipo_id)
+        set_fields: dict[str, Any] = {
+            "conectividad.mantenimiento_actualizado_por": admin_name.strip(),
+            "conectividad.mantenimiento_actualizado_en": datetime.now(timezone.utc),
+        }
+        if timeout_segundos is not None:
+            set_fields["conectividad.timeout_segundos"] = int(timeout_segundos)
+        if modo_mantenimiento is not None:
+            set_fields["conectividad.modo_mantenimiento"] = bool(modo_mantenimiento)
+            if not modo_mantenimiento:
+                # Al salir de mantenimiento, habilita nuevamente detección limpia de desconexión
+                set_fields["conectividad.sin_senal_notificado"] = False
+                set_fields["conectividad.sin_senal_confirmado"] = False
+
+        result = self.collection.update_one({"_id": oid}, {"$set": set_fields})
+        return result.matched_count > 0
+
     def update_thresholds(
         self,
         equipo_id: str | ObjectId,

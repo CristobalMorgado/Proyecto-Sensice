@@ -4,7 +4,7 @@
 {% block title %}Configuración de Umbrales Térmicos | SensIce{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=9">
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=10">
 {% endblock %}
 
 {% block app_content %}
@@ -87,8 +87,62 @@
         </ul>
     </article>
 </section>
+
+<section class="card" id="connectivitySettingsCard">
+    <div class="card__header">
+        <div>
+            <h2 class="card__title">Vigilancia de Conectividad (Detección Sin Señal / Wi-Fi)</h2>
+            <p class="card__subtitle">
+                Define tras cuántos segundos sin pulsos se declara el nodo <strong>SIN SEÑAL</strong> (caída de Wi-Fi/Hotspot o apagado del Arduino) y permite pausar correos en Modo Mantenimiento.
+            </p>
+        </div>
+        <span id="connectivityConfigBadge" class="badge badge--ice">Cargando...</span>
+    </div>
+
+    <div class="stack-md">
+        <div>
+            <span class="form-label">Presets rápidos de tiempo sin señal</span>
+            <div class="preset-row">
+                <button type="button" class="btn btn--secondary btn--sm" data-preset-timeout="90">
+                    Modo Demostración (90 s)
+                </button>
+                <button type="button" class="btn btn--secondary btn--sm" data-preset-timeout="600">
+                    Operación Clínica (10 min / 600 s)
+                </button>
+                <button type="button" class="btn btn--secondary btn--sm" data-preset-timeout="900">
+                    Conservador (15 min / 900 s)
+                </button>
+            </div>
+        </div>
+
+        <form id="formConnectivity" class="stack-md" autocomplete="off" novalidate>
+            <div class="form-grid form-grid--2">
+                <div class="form-group">
+                    <label class="form-label" for="connectivityTimeout">Tiempo máximo sin pulsos (segundos, 45–3600) *</label>
+                    <input type="number" step="5" min="45" max="3600" id="connectivityTimeout" required class="form-input">
+                </div>
+
+                <div class="form-group">
+                    <span class="form-label">Modo Mantenimiento</span>
+                    <label class="checkbox-row" for="connectivityMaintenance">
+                        <input type="checkbox" id="connectivityMaintenance">
+                        Pausar correos de "Sin Señal" (útil al apagar el Arduino fuera de pruebas)
+                    </label>
+                </div>
+            </div>
+
+            <div id="connectivityError" class="alert-box alert-box--error is-hidden" role="alert"></div>
+
+            <div class="btn-group">
+                <button type="submit" id="btnSaveConnectivity" class="btn btn--primary">
+                    Guardar Vigilancia de Conectividad
+                </button>
+            </div>
+        </form>
+    </div>
+</section>
 {% endblock %}
 
 {% block page_js %}
-<script type="module" src="{% static 'js/pages/umbrales.js' %}?v=5"></script>
+<script type="module" src="{% static 'js/pages/umbrales.js' %}?v=6"></script>
 {% endblock %}

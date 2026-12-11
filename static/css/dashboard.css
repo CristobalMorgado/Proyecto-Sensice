@@ -702,6 +702,60 @@
     gap: 0.5rem;
 }
 
+/* --- Estado de Conectividad (Watchdog SIN_SENAL y Modo Mantenimiento) --- */
+.emergency-banner--offline {
+    background: linear-gradient(135deg, rgba(91, 33, 182, 0.36), rgba(15, 23, 42, 0.92));
+    border-color: rgba(167, 139, 250, 0.72);
+    color: #ede9fe;
+}
+
+.badge--offline {
+    background: rgba(139, 92, 246, 0.22);
+    border: 1px solid rgba(167, 139, 250, 0.6);
+    color: #ddd6fe;
+}
+
+.live-pill--offline {
+    background: rgba(139, 92, 246, 0.22);
+    border-color: rgba(167, 139, 250, 0.65);
+    color: #ddd6fe;
+}
+
+.live-pill--maintenance {
+    background: rgba(14, 165, 233, 0.16);
+    border-color: rgba(56, 189, 248, 0.5);
+    color: #bae6fd;
+}
+
+.monitor-readout__hint--offline {
+    color: #c4b5fd;
+}
+
+.maintenance-toggle-btn {
+    border-color: rgba(125, 211, 252, 0.38);
+}
+
+.maintenance-toggle-btn--active {
+    background: rgba(245, 158, 11, 0.2);
+    border-color: rgba(251, 191, 36, 0.65);
+    color: #fde68a;
+}
+
+.checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.9rem;
+    color: var(--text-primary);
+    cursor: pointer;
+}
+
+.checkbox-row input[type="checkbox"] {
+    width: 1.05rem;
+    height: 1.05rem;
+    accent-color: #0284c7;
+}
+
 @media (min-width: 768px) {
     .emergency-banner {
         flex-direction: row;

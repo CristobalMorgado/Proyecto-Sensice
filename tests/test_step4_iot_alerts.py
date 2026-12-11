@@ -20,7 +20,7 @@ from apps.monitoring.repositories import (
     IncidenteRepository,
     LecturaRepository,
 )
-from apps.monitoring.services import TelemetryAndAlertService
+from apps.monitoring.services import ConnectivityWatchdogService, TelemetryAndAlertService
 from core.notifications.smtp_service import SmtpNotificationService
 from core.security.hashing import generate_api_key, hash_api_key, hash_password
 from core.time_utils import to_utc_iso
@@ -368,6 +368,121 @@ class Step4IotAndAlertsTests(SimpleTestCase):
             nota_atencion="Puerta revisada y cerrada.",
         )
         self.assertEqual(len(service.list_active_incidents()), 0)
+
+    @patch("core.notifications.smtp_service.SmtpNotificationService.send_email")
+    def test_connectivity_watchdog_offline_single_email_and_online_recovery(
+        self, mock_send
+    ) -> None:
+        from datetime import datetime, timedelta, timezone
+
+        mock_send.return_value = (True, 1)
+        telemetry = TelemetryAndAlertService(
+            equipo_repo=self.equipo_repo,
+            lectura_repo=self.lectura_repo,
+            incidente_repo=self.incidente_repo,
+            usuario_repo=self.user_repo,
+        )
+        watchdog = ConnectivityWatchdogService(
+            equipo_repo=self.equipo_repo,
+            lectura_repo=self.lectura_repo,
+            usuario_repo=self.user_repo,
+        )
+
+        # 1. Llega lectura normal -> ONLINE sin correos
+        equipo = self.equipo_repo.find_by_id(self.equipo_id)
+        telemetry.ingest_reading(
+            equipo=equipo, temperatura=4.5, estado_energia="NORMAL", dispatch_async=False
+        )
+        fresh = self.equipo_repo.find_by_id(self.equipo_id)
+        st_online = watchdog.evaluate_equipment(fresh, dispatch_async=False)
+        self.assertEqual(st_online["estado"], "ONLINE")
+        self.assertTrue(st_online["online"])
+        self.assertEqual(mock_send.call_count, 0)
+
+        # 2. Pasan 120 s (> 90 s por defecto) sin lecturas -> SIN_SENAL + 1 solo correo atómico
+        future_ts = datetime.now(timezone.utc) + timedelta(seconds=120)
+        st_off_1 = watchdog.evaluate_equipment(fresh, now_utc=future_ts, dispatch_async=False)
+        self.assertEqual(st_off_1["estado"], "SIN_SENAL")
+        self.assertFalse(st_off_1["online"])
+        self.assertTrue(st_off_1["sin_senal_notificado"])
+        self.assertEqual(mock_send.call_count, 1)
+        self.assertIn("SIN SEÑAL", mock_send.call_args.kwargs["subject"])
+
+        # 3. Segunda evaluación paralela NO duplica correo (claim atómico en MongoDB)
+        fresh_off = self.equipo_repo.find_by_id(self.equipo_id)
+        st_off_2 = watchdog.evaluate_equipment(
+            fresh_off, now_utc=future_ts + timedelta(seconds=30), dispatch_async=False
+        )
+        self.assertEqual(st_off_2["estado"], "SIN_SENAL")
+        self.assertEqual(mock_send.call_count, 1)
+
+        # 4. Arduino vuelve a enviar -> 1 correo de CONEXIÓN RESTAURADA y vuelve ONLINE
+        telemetry.ingest_reading(
+            equipo=fresh_off, temperatura=4.6, estado_energia="NORMAL", dispatch_async=False
+        )
+        self.assertEqual(mock_send.call_count, 2)
+        self.assertIn("CONEXIÓN RESTAURADA", mock_send.call_args.kwargs["subject"])
+        fresh_back = self.equipo_repo.find_by_id(self.equipo_id)
+        self.assertEqual(watchdog.evaluate_equipment(fresh_back, dispatch_async=False)["estado"], "ONLINE")
+
+    @patch("core.notifications.smtp_service.SmtpNotificationService.send_email")
+    def test_maintenance_mode_suppresses_offline_email_and_enforces_rbac(
+        self, mock_send
+    ) -> None:
+        from datetime import datetime, timedelta, timezone
+
+        mock_send.return_value = (True, 1)
+        op_client = Client()
+        login_with_2fa(op_client, "activo@sensice.local", "Operador2026!")
+
+        # OPERADOR no puede modificar timeout ni modo mantenimiento (OWASP A01 -> 403)
+        res_op = op_client.put(
+            "/api/v1/monitor/connectivity/",
+            data=json.dumps({"modo_mantenimiento": True}),
+            content_type="application/json",
+        )
+        self.assertEqual(res_op.status_code, 403)
+
+        # ADMIN sí puede activar Modo Mantenimiento y cambiar timeout
+        admin_client = Client()
+        login_with_2fa(admin_client, "admin@sensice.local", "AdminSegura2026!")
+        res_admin = admin_client.put(
+            "/api/v1/monitor/connectivity/",
+            data=json.dumps({"timeout_segundos": 120, "modo_mantenimiento": True}),
+            content_type="application/json",
+        )
+        self.assertEqual(res_admin.status_code, 200)
+        self.assertTrue(res_admin.json()["conectividad"]["modo_mantenimiento"])
+        self.assertEqual(res_admin.json()["conectividad"]["timeout_segundos"], 120)
+
+        # Con lectura antigua en Modo Mantenimiento -> NO despacha correo Sin Señal
+        telemetry = TelemetryAndAlertService(
+            equipo_repo=self.equipo_repo,
+            lectura_repo=self.lectura_repo,
+            incidente_repo=self.incidente_repo,
+            usuario_repo=self.user_repo,
+        )
+        equipo = self.equipo_repo.find_by_id(self.equipo_id)
+        telemetry.ingest_reading(
+            equipo=equipo, temperatura=4.4, estado_energia="NORMAL", dispatch_async=False
+        )
+        watchdog = ConnectivityWatchdogService(
+            equipo_repo=self.equipo_repo,
+            lectura_repo=self.lectura_repo,
+            usuario_repo=self.user_repo,
+        )
+        fresh = self.equipo_repo.find_by_id(self.equipo_id)
+        st_maint = watchdog.evaluate_equipment(
+            fresh,
+            now_utc=datetime.now(timezone.utc) + timedelta(seconds=300),
+            dispatch_async=False,
+        )
+        self.assertEqual(st_maint["estado"], "MANTENIMIENTO")
+        self.assertEqual(mock_send.call_count, 0)
+
+        # Operador autenticado sí puede confirmar el aviso visual de Sin Señal
+        res_ack = op_client.post("/api/v1/monitor/connectivity/ack/", data="{}", content_type="application/json")
+        self.assertEqual(res_ack.status_code, 200)
 
 
 class EmailTransportTests(SimpleTestCase):

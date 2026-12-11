@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es-CL">
+<body style="font-family: 'Segoe UI', Arial, sans-serif; background-color: #0b1320; color: #f1f5f9; padding: 20px; margin: 0;">
+    <div style="max-width: 560px; margin: 0 auto; background-color: #111c2e; border: 2px solid #a78bfa; border-radius: 12px; overflow: hidden;">
+        <div style="background-color: #5b21b6; padding: 18px 24px;">
+            <h2 style="margin: 0; color: #ffffff; font-size: 19px;">ALERTA DE CONECTIVIDAD: NODO SIN SEÑAL</h2>
+            <p style="margin: 4px 0 0; color: #ede9fe; font-size: 13px;">SensIce — {{ clinic_name }} · Pérdida de comunicación con sensor</p>
+        </div>
+
+        <div style="padding: 22px 24px; font-size: 14px; line-height: 1.6;">
+            <p style="margin-top: 0;">
+                La plataforma dejó de recibir lecturas de temperatura desde el nodo de monitoreo. Mientras no llegue un nuevo pulso, <strong>la última temperatura registrada no corresponde al estado actual</strong>.
+            </p>
+
+            <table style="width: 100%; border-collapse: collapse; margin: 16px 0; background-color: #0b1320; border: 1px solid #1e3a5f;">
+                <tr>
+                    <td style="padding: 10px 12px; color: #94a3b8; border-bottom: 1px solid #1e3a5f;">Equipo monitoreado</td>
+                    <td style="padding: 10px 12px; font-weight: bold; border-bottom: 1px solid #1e3a5f;">{{ nombre_equipo }} ({{ codigo_equipo }})</td>
+                </tr>
+                <tr>
+                    <td style="padding: 10px 12px; color: #94a3b8; border-bottom: 1px solid #1e3a5f;">Ubicación</td>
+                    <td style="padding: 10px 12px; border-bottom: 1px solid #1e3a5f;">{{ ubicacion }}</td>
+                </tr>
+                <tr>
+                    <td style="padding: 10px 12px; color: #94a3b8; border-bottom: 1px solid #1e3a5f;">Última lectura recibida</td>
+                    <td style="padding: 10px 12px; border-bottom: 1px solid #1e3a5f;">{{ ultima_fecha_chile }}</td>
+                </tr>
+                <tr>
+                    <td style="padding: 10px 12px; color: #94a3b8; border-bottom: 1px solid #1e3a5f;">Última temperatura conocida</td>
+                    <td style="padding: 10px 12px; font-weight: bold; color: #c4b5fd; border-bottom: 1px solid #1e3a5f;">{{ ultima_temperatura }} °C</td>
+                </tr>
+                <tr>
+                    <td style="padding: 10px 12px; color: #94a3b8;">Tiempo sin reportar</td>
+                    <td style="padding: 10px 12px; font-weight: bold; color: #fbbf24;">{{ tiempo_sin_pulso }} (umbral: {{ timeout_segundos }} s)</td>
+                </tr>
+            </table>
+
+            <p style="background-color: rgba(167, 139, 250, 0.14); border-left: 4px solid #a78bfa; padding: 12px; color: #ede9fe; margin-bottom: 0;">
+                <strong>Causas probables:</strong> Caída de la red Wi-Fi / Hotspot del celular, o desconexión/apagado total del nodo Arduino (incluyendo batería). Verifica la señal Wi-Fi y la alimentación de la placa.
+            </p>
+        </div>
+    </div>
+</body>
+</html>
