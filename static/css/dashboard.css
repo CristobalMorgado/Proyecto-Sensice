@@ -756,6 +756,51 @@
     accent-color: #0284c7;
 }
 
+/* --- Encabezado compacto estilo Osciloscopio / Afterburner --- */
+.afterburner-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 0.5rem 0.85rem;
+    margin-bottom: 0.65rem;
+    border-radius: 0.65rem;
+    background: rgba(11, 23, 42, 0.72);
+    border: 1px solid rgba(125, 211, 252, 0.16);
+    font-family: Consolas, "Cascadia Mono", ui-monospace, monospace;
+    font-size: 0.8rem;
+}
+
+.afterburner-strip__metrics,
+.afterburner-strip__meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem 1rem;
+}
+
+.afterburner-stat--min {
+    color: #34d399;
+}
+
+.afterburner-stat--max {
+    color: #f87171;
+}
+
+.afterburner-stat--safe {
+    color: #7dd3fc;
+}
+
+.afterburner-stat--age {
+    color: var(--text-muted);
+}
+
+.afterburner-stat--offline {
+    color: #c4b5fd;
+    font-weight: 700;
+}
+
 @media (min-width: 768px) {
     .emergency-banner {
         flex-direction: row;

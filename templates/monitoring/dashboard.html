@@ -4,7 +4,7 @@
 {% block title %}Monitor en Vivo | SensIce{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=10">
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=11">
 {% endblock %}
 
 {% block app_content %}
@@ -123,7 +123,7 @@
         <div>
             <h2 class="card__title">Curva Térmica en Tiempo Real</h2>
             <p class="card__subtitle">
-                La franja sombreada central destaca la <strong class="chart-safe-highlight">Zona Segura de Cadena de Frío</strong> · Actualización automática cada 5 s.
+                Avance horizontal continuo en vivo con <strong class="chart-safe-highlight">Zona Segura</strong> destacada · Usa 24 h / 7 d, zoom o el explorador horario para revisar historial.
             </p>
         </div>
 
@@ -136,6 +136,18 @@
                 <span class="live-pill__dot" aria-hidden="true"></span>
                 <span id="liveRefreshText">En vivo</span>
             </span>
+        </div>
+    </div>
+
+    <div class="afterburner-strip" aria-live="polite">
+        <div class="afterburner-strip__metrics">
+            <span class="afterburner-stat afterburner-stat--min">Mín: <strong id="stripMinTemp">-- °C</strong></span>
+            <span class="afterburner-stat afterburner-stat--max">Máx: <strong id="stripMaxTemp">-- °C</strong></span>
+            <span class="afterburner-stat afterburner-stat--safe">Seguro: <strong id="stripSafeRange">2.0 – 8.0 °C</strong></span>
+        </div>
+        <div class="afterburner-strip__meta">
+            <span id="stripModeTag" class="badge badge--ok">OSCILOSCOPIO 1 Hz</span>
+            <span id="stripPulseAge" class="afterburner-stat afterburner-stat--age">Último pulso: --</span>
         </div>
     </div>
 
@@ -232,5 +244,5 @@
 
 {% block page_js %}
 <script src="{% static 'vendor/chart.umd.min.js' %}?v=6"></script>
-<script type="module" src="{% static 'js/pages/monitor.js' %}?v=8"></script>
+<script type="module" src="{% static 'js/pages/monitor.js' %}?v=9"></script>
 {% endblock %}

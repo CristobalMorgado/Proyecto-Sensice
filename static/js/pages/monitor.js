@@ -11,7 +11,9 @@ import { apiClient, ApiError } from "../core/apiClient.js";
 import { clearElement, createEl, formatChileDateTime, hideAlertBox, parseUtcIso, showAlertBox } from "../core/dom.js";
 import { ModalController, showToast } from "../core/ui.js";
 
-const POLL_INTERVAL_MS = 5000;
+const POLL_INTERVAL_MS = 3000;
+const LIVE_TICK_INTERVAL_MS = 1000;
+const LIVE_STRIP_CAPACITY = 90;
 const MIN_VISIBLE_POINTS = 5;
 const GAUGE_CIRCUMFERENCE = 163.36;
 
@@ -51,6 +53,92 @@ const cryoSafeZonePlugin = {
     },
 };
 
+/**
+ * Plugin Chart.js estilo MSI Afterburner:
+ * Dibuja la punta luminosa viva y la pastilla flotante de temperatura anclada al borde derecho,
+ * siguiendo la altura exacta del último punto de la línea en tiempo real.
+ */
+const cryoAfterburnerTagPlugin = {
+    id: "cryoAfterburnerTag",
+    afterDatasetsDraw(chart, _args, pluginOptions) {
+        if (!pluginOptions || pluginOptions.value === null || pluginOptions.value === undefined) {
+            return;
+        }
+        const meta = chart.getDatasetMeta(0);
+        if (!meta || !meta.data || meta.data.length === 0) return;
+
+        const lastPoint = meta.data[meta.data.length - 1];
+        if (!lastPoint || !Number.isFinite(lastPoint.x) || !Number.isFinite(lastPoint.y)) return;
+
+        const { ctx, chartArea } = chart;
+        if (!chartArea) return;
+
+        const isOffline = Boolean(pluginOptions.isOffline);
+        const accentColor = pluginOptions.color || "#22d3ee";
+        const labelTxt = isOffline ? "SIN SEÑAL" : `${Number(pluginOptions.value).toFixed(1)} °C`;
+        const tipX = lastPoint.x;
+        const tipY = Math.max(chartArea.top + 2, Math.min(chartArea.bottom - 2, lastPoint.y));
+
+        ctx.save();
+
+        // Línea guía punteada horizontal hasta la etiqueta flotante derecha
+        ctx.setLineDash([2, 3]);
+        ctx.strokeStyle = "rgba(241, 245, 249, 0.42)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(tipX, tipY);
+        ctx.lineTo(chartArea.right + 8, tipY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Halo y punto luminoso en la punta viva
+        ctx.beginPath();
+        ctx.arc(tipX, tipY, 7.5, 0, Math.PI * 2);
+        ctx.fillStyle = isOffline ? "rgba(167, 139, 250, 0.28)" : "rgba(56, 189, 248, 0.25)";
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(tipX, tipY, 4.3, 0, Math.PI * 2);
+        ctx.fillStyle = accentColor;
+        ctx.fill();
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = "#0b172a";
+        ctx.stroke();
+
+        // Pastilla numérica flotante (borde derecho)
+        const boxW = 74;
+        const boxH = 24;
+        const boxX = chartArea.right + 8;
+        const boxY = Math.max(chartArea.top, Math.min(chartArea.bottom - boxH, tipY - boxH / 2));
+
+        ctx.fillStyle = accentColor;
+        ctx.beginPath();
+        if (typeof ctx.roundRect === "function") {
+            ctx.roundRect(boxX, boxY, boxW, boxH, 6);
+        } else {
+            ctx.rect(boxX, boxY, boxW, boxH);
+        }
+        ctx.fill();
+
+        ctx.fillStyle = "#07111f";
+        ctx.font = "700 11.5px Consolas, 'Cascadia Mono', monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(labelTxt, boxX + boxW / 2, boxY + boxH / 2 + 0.5);
+
+        ctx.restore();
+    },
+};
+
+function formatClockOnly(dateObj) {
+    return dateObj.toLocaleTimeString("es-CL", {
+        timeZone: "America/Santiago",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+    });
+}
+
 function formatShortTime(isoString, includeDate = false) {
     const date = parseUtcIso(isoString);
     if (!date) return "";
@@ -80,9 +168,13 @@ class LiveMonitorController {
         this.currentWindow = "recent";
         this.chart = null;
         this.pollTimer = null;
+        this.liveTickTimer = null;
 
-        // Estado interactivo del visor del gráfico (pan + zoom + tamaño)
+        // Estado interactivo del visor del gráfico (osciloscopio en vivo + pan/zoom histórico)
         this.fullSeries = [];
+        this.liveStripPoints = [];
+        this.latestReading = null;
+        this.lastPulseDate = null;
         this.currentEquipo = null;
         this.currentThemeKey = "ok";
         this.zoomPercent = 100; // 100 = vista completa; menor = más zoom de detalle
@@ -124,6 +216,11 @@ class LiveMonitorController {
         this.btnResetChartView = document.getElementById("btnResetChartView");
         this.chartRangeLabel = document.getElementById("chartRangeLabel");
         this.chartZoomLabel = document.getElementById("chartZoomLabel");
+        this.stripMinTemp = document.getElementById("stripMinTemp");
+        this.stripMaxTemp = document.getElementById("stripMaxTemp");
+        this.stripSafeRange = document.getElementById("stripSafeRange");
+        this.stripModeTag = document.getElementById("stripModeTag");
+        this.stripPulseAge = document.getElementById("stripPulseAge");
 
         this.incidentsSection = document.getElementById("activeIncidentsSection");
         this.incidentsBadge = document.getElementById("activeIncidentsBadge");
@@ -138,6 +235,7 @@ class LiveMonitorController {
         this.bindEvents();
         this.fetchLiveSnapshot();
         this.startPolling();
+        this.startLiveStripTicker();
     }
 
     bindEvents() {
@@ -222,6 +320,127 @@ class LiveMonitorController {
         }, POLL_INTERVAL_MS);
     }
 
+    isLiveOscilloscopeActive() {
+        return (
+            this.currentWindow === "recent" &&
+            this.panPercent >= 100 &&
+            this.zoomPercent >= 100 &&
+            this.latestReading !== null
+        );
+    }
+
+    startLiveStripTicker() {
+        if (this.liveTickTimer) window.clearInterval(this.liveTickTimer);
+        this.liveTickTimer = window.setInterval(() => {
+            if (document.visibilityState !== "visible") return;
+            this.updateStripAgeIndicator();
+            if (this.isLiveOscilloscopeActive()) {
+                this.pushLiveStripTick();
+                this.renderVisibleChartSlice();
+            }
+        }, LIVE_TICK_INTERVAL_MS);
+    }
+
+    seedLiveStripIfNeeded() {
+        if (!this.latestReading || this.liveStripPoints.length > 0) return;
+
+        const nowMs = Date.now();
+        const isOffline = this.currentConnectivity?.estado === "SIN_SENAL";
+        const seedPoints = [];
+
+        // Construye los últimos LIVE_STRIP_CAPACITY segundos mapeando lecturas reales recientes
+        const recentReadings = (this.fullSeries || [])
+            .map((item) => ({
+                tsMs: parseUtcIso(item.timestamp)?.getTime() || 0,
+                temp: Number(item.temperatura),
+                evento: item.evento || "NORMAL",
+            }))
+            .filter((item) => item.tsMs > 0)
+            .sort((a, b) => a.tsMs - b.tsMs);
+
+        const lastKnownTemp = Number(this.latestReading.temperatura);
+        const lastKnownEvento = this.latestReading.evento || "NORMAL";
+        const timeoutMs = Number(this.currentConnectivity?.timeout_segundos || 90) * 1000;
+
+        for (let offset = LIVE_STRIP_CAPACITY - 1; offset >= 0; offset--) {
+            const slotMs = nowMs - offset * 1000;
+            let chosenTemp = lastKnownTemp;
+            let chosenEvento = lastKnownEvento;
+            let slotOffline = isOffline && offset === 0;
+
+            if (recentReadings.length > 0) {
+                let matched = recentReadings[0];
+                for (const r of recentReadings) {
+                    if (r.tsMs <= slotMs) {
+                        matched = r;
+                    } else {
+                        break;
+                    }
+                }
+                chosenTemp = matched.temp;
+                chosenEvento = matched.evento;
+                if (slotMs - matched.tsMs >= timeoutMs) {
+                    slotOffline = true;
+                }
+            }
+
+            seedPoints.push({
+                label: formatClockOnly(new Date(slotMs)),
+                temp: chosenTemp,
+                evento: chosenEvento,
+                offline: slotOffline,
+            });
+        }
+        this.liveStripPoints = seedPoints;
+    }
+
+    pushLiveStripTick() {
+        if (!this.latestReading) return;
+        this.seedLiveStripIfNeeded();
+
+        const isOffline = this.currentConnectivity?.estado === "SIN_SENAL";
+        this.liveStripPoints.push({
+            label: formatClockOnly(new Date()),
+            temp: Number(this.latestReading.temperatura),
+            evento: this.latestReading.evento || "NORMAL",
+            offline: isOffline,
+        });
+        while (this.liveStripPoints.length > LIVE_STRIP_CAPACITY) {
+            this.liveStripPoints.shift();
+        }
+    }
+
+    updateStripAgeIndicator() {
+        if (!this.stripPulseAge) return;
+        const conn = this.currentConnectivity;
+        if (!this.lastPulseDate && (!conn || conn.segundos_sin_pulso === null)) {
+            this.stripPulseAge.className = "afterburner-stat afterburner-stat--age";
+            this.stripPulseAge.textContent = "Último pulso: esperando...";
+            return;
+        }
+
+        const elapsedSec = this.lastPulseDate
+            ? Math.max(0, Math.floor((Date.now() - this.lastPulseDate.getTime()) / 1000))
+            : Number(conn?.segundos_sin_pulso || 0);
+        const isOffline = conn?.estado === "SIN_SENAL";
+
+        if (isOffline) {
+            this.stripPulseAge.className = "afterburner-stat afterburner-stat--offline";
+            this.stripPulseAge.textContent = `Sin pulsos hace ${formatElapsed(elapsedSec)}`;
+        } else {
+            this.stripPulseAge.className = "afterburner-stat afterburner-stat--age";
+            this.stripPulseAge.textContent = `Último pulso: hace ${formatElapsed(elapsedSec)}`;
+        }
+    }
+
+    getTempColor(temp, evento, isOffline, equipo) {
+        if (isOffline) return "#a78bfa";
+        if (evento === "CRITICO") return "#ef4444";
+        if (evento === "PREVENTIVO") return "#f59e0b";
+        if (equipo && (temp > equipo.temp_max || temp < equipo.temp_min)) return "#ef4444";
+        return "#22d3ee";
+    }
+
     initChart() {
         const canvas = document.getElementById("liveTemperatureChart");
         if (!canvas || typeof window.Chart === "undefined") return;
@@ -229,7 +448,7 @@ class LiveMonitorController {
         const ctx = canvas.getContext("2d");
         this.chart = new window.Chart(ctx, {
             type: "line",
-            plugins: [cryoSafeZonePlugin],
+            plugins: [cryoSafeZonePlugin, cryoAfterburnerTagPlugin],
             data: {
                 labels: [],
                 datasets: [
@@ -237,36 +456,52 @@ class LiveMonitorController {
                         label: "Temperatura (°C)",
                         data: [],
                         borderColor: "#22d3ee",
+                        segment: {
+                            borderColor: (segCtx) => {
+                                const pts = this.activeSegmentMeta;
+                                const idx = segCtx.p1DataIndex;
+                                if (!pts || !pts[idx]) return "#22d3ee";
+                                return pts[idx].color;
+                            },
+                            borderDash: (segCtx) => {
+                                const pts = this.activeSegmentMeta;
+                                const idx = segCtx.p1DataIndex;
+                                return pts && pts[idx] && pts[idx].offline ? [5, 4] : undefined;
+                            },
+                        },
                         backgroundColor: (context) => {
                             const { chart } = context;
                             const { ctx: c, chartArea } = chart;
                             if (!chartArea) return "rgba(34, 211, 238, 0.22)";
                             const gradient = c.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
-                            if (this.currentThemeKey === "critical") {
-                                gradient.addColorStop(0, "rgba(248, 113, 113, 0.38)");
+                            if (this.currentConnectivity?.estado === "SIN_SENAL") {
+                                gradient.addColorStop(0, "rgba(167, 139, 250, 0.26)");
+                                gradient.addColorStop(1, "rgba(167, 139, 250, 0.02)");
+                            } else if (this.currentThemeKey === "critical") {
+                                gradient.addColorStop(0, "rgba(248, 113, 113, 0.36)");
                                 gradient.addColorStop(1, "rgba(239, 68, 68, 0.02)");
                             } else if (this.currentThemeKey === "warn") {
-                                gradient.addColorStop(0, "rgba(251, 191, 36, 0.34)");
+                                gradient.addColorStop(0, "rgba(251, 191, 36, 0.32)");
                                 gradient.addColorStop(1, "rgba(245, 158, 11, 0.02)");
                             } else {
-                                gradient.addColorStop(0, "rgba(34, 211, 238, 0.38)");
+                                gradient.addColorStop(0, "rgba(34, 211, 238, 0.36)");
                                 gradient.addColorStop(1, "rgba(6, 214, 160, 0.03)");
                             }
                             return gradient;
                         },
-                        borderWidth: 2.8,
-                        pointRadius: 4,
-                        pointBorderWidth: 1.8,
+                        borderWidth: 2.6,
+                        pointRadius: 0,
+                        pointBorderWidth: 1.5,
                         pointBorderColor: "#0f223b",
-                        pointHoverRadius: 6.5,
+                        pointHoverRadius: 6,
                         fill: true,
-                        tension: 0.32,
+                        tension: 0.22,
                     },
                     {
                         label: "Umbral Máx (°C)",
                         data: [],
                         borderColor: "rgba(248, 113, 113, 0.85)",
-                        borderWidth: 1.6,
+                        borderWidth: 1.5,
                         borderDash: [6, 5],
                         pointRadius: 0,
                         fill: false,
@@ -275,7 +510,7 @@ class LiveMonitorController {
                         label: "Umbral Mín (°C)",
                         data: [],
                         borderColor: "rgba(125, 211, 252, 0.82)",
-                        borderWidth: 1.6,
+                        borderWidth: 1.5,
                         borderDash: [6, 5],
                         pointRadius: 0,
                         fill: false,
@@ -286,11 +521,21 @@ class LiveMonitorController {
                 responsive: true,
                 maintainAspectRatio: false,
                 animation: false,
+                layout: {
+                    padding: {
+                        right: 88,
+                    },
+                },
                 interaction: { mode: "index", intersect: false },
                 plugins: {
                     cryoSafeZone: {
                         tempMin: 2.0,
                         tempMax: 8.0,
+                    },
+                    cryoAfterburnerTag: {
+                        value: null,
+                        color: "#22d3ee",
+                        isOffline: false,
                     },
                     legend: {
                         labels: {
@@ -302,8 +547,8 @@ class LiveMonitorController {
                 },
                 scales: {
                     x: {
-                        ticks: { color: "#cbd5e1", maxTicksLimit: 8 },
-                        grid: { color: "rgba(148, 197, 255, 0.14)" },
+                        ticks: { color: "#cbd5e1", maxTicksLimit: 7 },
+                        grid: { color: "rgba(148, 197, 255, 0.13)" },
                     },
                     y: {
                         suggestedMin: 0,
@@ -312,7 +557,7 @@ class LiveMonitorController {
                             color: "#cbd5e1",
                             callback: (val) => `${val} °C`,
                         },
-                        grid: { color: "rgba(148, 197, 255, 0.16)" },
+                        grid: { color: "rgba(148, 197, 255, 0.15)" },
                     },
                 },
             },
@@ -478,9 +723,13 @@ class LiveMonitorController {
         this.kpiInsumosCount.textContent = `${insumos_activos_count} activos`;
 
         this.fullSeries = series || [];
+        this.latestReading = ultima_lectura || null;
+        this.lastPulseDate = ultima_lectura ? parseUtcIso(ultima_lectura.timestamp) : null;
         this.currentEquipo = equipo;
         this.currentThemeKey = themeKey;
 
+        this.seedLiveStripIfNeeded();
+        this.updateStripAgeIndicator();
         this.renderVisibleChartSlice();
         this.renderEmergencyBannersAndIncidents(incidentes_activos || [], conn);
     }
@@ -489,12 +738,91 @@ class LiveMonitorController {
         if (!this.chart || !this.currentEquipo) return;
         const total = this.fullSeries.length;
         const equipo = this.currentEquipo;
-        const themeKey = this.currentThemeKey;
+        const conn = this.currentConnectivity;
+        const isOfflineNow = conn?.estado === "SIN_SENAL";
 
         const canZoomOrPan = total > MIN_VISIBLE_POINTS;
         if (this.zoomSlider) this.zoomSlider.disabled = !canZoomOrPan;
         if (this.btnZoomIn) this.btnZoomIn.disabled = !canZoomOrPan || this.zoomPercent <= 10;
         if (this.btnZoomOut) this.btnZoomOut.disabled = !canZoomOrPan || this.zoomPercent >= 100;
+
+        if (this.stripSafeRange) {
+            this.stripSafeRange.textContent = `${equipo.temp_min.toFixed(1)} – ${equipo.temp_max.toFixed(1)} °C`;
+        }
+
+        if (this.chartZoomLabel) {
+            const detailFactor = Math.round(10000 / Math.max(10, this.zoomPercent)) / 100;
+            this.chartZoomLabel.textContent =
+                this.zoomPercent >= 100 ? "Vista 100%" : `Zoom ${detailFactor.toFixed(1)}x`;
+        }
+
+        // MODO 1: Osciloscopio en vivo estilo MSI Afterburner (Recientes + 100% presente)
+        if (this.isLiveOscilloscopeActive() && this.liveStripPoints.length > 0) {
+            if (this.panSlider) this.panSlider.disabled = !canZoomOrPan;
+            if (this.stripModeTag) {
+                this.stripModeTag.className = isOfflineNow ? "badge badge--offline" : "badge badge--ok";
+                this.stripModeTag.textContent = isOfflineNow ? "SIN SEÑAL" : "EN VIVO · 1 Hz";
+            }
+
+            const strip = this.liveStripPoints;
+            const labels = strip.map((p) => p.label);
+            const values = strip.map((p) => p.temp);
+            const maxLine = strip.map(() => equipo.temp_max);
+            const minLine = strip.map(() => equipo.temp_min);
+
+            this.activeSegmentMeta = strip.map((p) => ({
+                offline: p.offline,
+                color: this.getTempColor(p.temp, p.evento, p.offline, equipo),
+            }));
+
+            const lastPt = strip[strip.length - 1];
+            const tipColor = this.getTempColor(lastPt.temp, lastPt.evento, lastPt.offline, equipo);
+
+            if (this.stripMinTemp) {
+                this.stripMinTemp.textContent = `${Math.min(...values).toFixed(1)} °C`;
+            }
+            if (this.stripMaxTemp) {
+                this.stripMaxTemp.textContent = `${Math.max(...values).toFixed(1)} °C`;
+            }
+            if (this.chartRangeLabel) {
+                this.chartRangeLabel.textContent = `${labels[0]} → ${labels[labels.length - 1]} (Avance en vivo 90 s · ${total} lecturas guardadas)`;
+            }
+
+            this.chart.options.plugins.cryoSafeZone.tempMin = Number(equipo.temp_min);
+            this.chart.options.plugins.cryoSafeZone.tempMax = Number(equipo.temp_max);
+            this.chart.options.plugins.cryoAfterburnerTag = {
+                value: lastPt.temp,
+                color: tipColor,
+                isOffline: lastPt.offline,
+            };
+
+            this.chart.data.labels = labels;
+            this.chart.data.datasets[0].data = values;
+            this.chart.data.datasets[0].borderColor = tipColor;
+            this.chart.data.datasets[0].pointRadius = 0;
+            this.chart.data.datasets[0].pointBackgroundColor = tipColor;
+            this.chart.data.datasets[1].data = maxLine;
+            this.chart.data.datasets[2].data = minLine;
+
+            const minVal = Math.min(equipo.temp_min - 2, ...values);
+            const maxVal = Math.max(equipo.temp_max + 2, ...values);
+            this.chart.options.scales.y.suggestedMin = Math.floor(minVal);
+            this.chart.options.scales.y.suggestedMax = Math.ceil(maxVal);
+
+            this.chart.update("none");
+            return;
+        }
+
+        // MODO 2: Explorador histórico (24h, 7d, o Zoom/Pan manual en Recientes)
+        if (this.stripModeTag) {
+            this.stripModeTag.className = "badge badge--ice";
+            this.stripModeTag.textContent =
+                this.currentWindow === "24h"
+                    ? "HISTORIAL 24 H"
+                    : this.currentWindow === "7d"
+                    ? "HISTORIAL 7 DÍAS"
+                    : "EXPLORANDO HISTORIAL";
+        }
 
         let visibleSlice = this.fullSeries;
         if (canZoomOrPan) {
@@ -504,18 +832,12 @@ class LiveMonitorController {
             );
             const maxStart = total - visibleCount;
             if (this.panSlider) {
-                this.panSlider.disabled = maxStart === 0;
+                this.panSlider.disabled = maxStart === 0 && this.currentWindow !== "recent";
             }
             const startIndex = maxStart > 0 ? Math.round((maxStart * this.panPercent) / 100) : 0;
             visibleSlice = this.fullSeries.slice(startIndex, startIndex + visibleCount);
         } else if (this.panSlider) {
             this.panSlider.disabled = true;
-        }
-
-        if (this.chartZoomLabel) {
-            const detailFactor = Math.round(10000 / Math.max(10, this.zoomPercent)) / 100;
-            this.chartZoomLabel.textContent =
-                this.zoomPercent >= 100 ? "Vista 100%" : `Zoom ${detailFactor.toFixed(1)}x`;
         }
 
         if (this.chartRangeLabel) {
@@ -527,8 +849,7 @@ class LiveMonitorController {
                     visibleSlice[visibleSlice.length - 1].timestamp,
                     this.currentWindow === "7d"
                 );
-                const liveTag = this.panPercent >= 100 ? " · En vivo" : " · Histórico";
-                this.chartRangeLabel.textContent = `${firstTs} → ${lastTs} (${visibleSlice.length} de ${total} lecturas${liveTag})`;
+                this.chartRangeLabel.textContent = `${firstTs} → ${lastTs} (${visibleSlice.length} de ${total} lecturas · Histórico)`;
             }
         }
 
@@ -538,21 +859,36 @@ class LiveMonitorController {
         const maxLine = visibleSlice.map(() => equipo.temp_max);
         const minLine = visibleSlice.map(() => equipo.temp_min);
 
-        const lineColor =
-            themeKey === "critical" ? "#f87171" : themeKey === "warn" ? "#fbbf24" : "#22d3ee";
+        this.activeSegmentMeta = visibleSlice.map((item) => ({
+            offline: false,
+            color: this.getTempColor(item.temperatura, item.evento, false, equipo),
+        }));
 
-        const pointColors = visibleSlice.map((item) => {
-            if (item.evento === "CRITICO") return "#ef4444";
-            if (item.evento === "PREVENTIVO") return "#f59e0b";
-            return "#22d3ee";
-        });
+        const pointColors = this.activeSegmentMeta.map((m) => m.color);
+        const lastItem = visibleSlice.length ? visibleSlice[visibleSlice.length - 1] : null;
+        const lastColor = lastItem
+            ? this.getTempColor(lastItem.temperatura, lastItem.evento, false, equipo)
+            : "#22d3ee";
+
+        if (this.stripMinTemp) {
+            this.stripMinTemp.textContent = values.length ? `${Math.min(...values).toFixed(1)} °C` : "-- °C";
+        }
+        if (this.stripMaxTemp) {
+            this.stripMaxTemp.textContent = values.length ? `${Math.max(...values).toFixed(1)} °C` : "-- °C";
+        }
 
         this.chart.options.plugins.cryoSafeZone.tempMin = Number(equipo.temp_min);
         this.chart.options.plugins.cryoSafeZone.tempMax = Number(equipo.temp_max);
+        this.chart.options.plugins.cryoAfterburnerTag = {
+            value: lastItem ? lastItem.temperatura : null,
+            color: lastColor,
+            isOffline: false,
+        };
 
         this.chart.data.labels = labels;
         this.chart.data.datasets[0].data = values;
-        this.chart.data.datasets[0].borderColor = lineColor;
+        this.chart.data.datasets[0].borderColor = lastColor;
+        this.chart.data.datasets[0].pointRadius = visibleSlice.length > 60 ? 2 : 3.5;
         this.chart.data.datasets[0].pointBackgroundColor = pointColors;
         this.chart.data.datasets[1].data = maxLine;
         this.chart.data.datasets[2].data = minLine;
