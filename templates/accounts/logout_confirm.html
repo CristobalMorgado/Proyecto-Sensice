@@ -1,0 +1,20 @@
+{% extends "layouts/auth_layout.html" %}
+
+{% block title %}Confirmar Cierre de Sesión | SensIce{% endblock %}
+
+{% block auth_card_modifier %}auth-card--borderless{% endblock %}
+
+{% block auth_content %}
+<div class="stack-md">
+    <div class="alert-box alert-box--info" role="status">
+        El servidor se reactivó tras un periodo de inactividad. Confirma abajo para finalizar tu sesión de forma segura.
+    </div>
+
+    <form method="post" action="{% url 'logout' %}" data-logout-form class="stack-sm">
+        {% csrf_token %}
+        <button type="submit" class="btn btn--danger btn--full">Confirmar Cierre de Sesión</button>
+    </form>
+
+    <a href="{% url 'dashboard' %}" class="btn btn--secondary btn--full">Volver al Panel</a>
+</div>
+{% endblock %}

@@ -39,6 +39,7 @@ class SecurityHeadersMiddleware:
         if (
             request.path.startswith("/api/")
             or request.path.startswith("/login/")
+            or request.path.startswith("/logout/")
             or request.session.get("sensice_user_id")
             or request.session.get("sensice_2fa_user_id")
         ):

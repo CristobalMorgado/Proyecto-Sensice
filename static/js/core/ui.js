@@ -94,7 +94,73 @@ function initPasswordToggles() {
     });
 }
 
+async function pingServerHealth(timeoutMs = 55000) {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+    try {
+        await fetch("/api/v1/health/", {
+            method: "GET",
+            cache: "no-store",
+            credentials: "same-origin",
+            signal: controller.signal,
+        });
+    } catch {
+        // Si falla la red, el submit posterior mostrará el estado real del navegador.
+    } finally {
+        window.clearTimeout(timer);
+    }
+}
+
+function initColdStartSafeLogout() {
+    const forms = document.querySelectorAll("form[data-logout-form]");
+    if (!forms.length) return;
+
+    forms.forEach((form) => {
+        form.addEventListener("submit", async (event) => {
+            if (form.dataset.serverAwake === "1") return;
+            event.preventDefault();
+
+            const submitBtn = form.querySelector("button[type='submit']");
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = "Saliendo...";
+            }
+
+            // Despierta silenciosamente a Render si llevaba >15 min inactivo antes de enviar POST /logout/
+            await pingServerHealth();
+            form.dataset.serverAwake = "1";
+            form.submit();
+        });
+    });
+}
+
+function initActiveTabKeepAlive() {
+    if (!document.querySelector("form[data-logout-form]")) return;
+
+    const KEEP_ALIVE_INTERVAL_MS = 10 * 60 * 1000; // 10 min (menor a los 15 min de suspensión de Render Free)
+    let lastPingAt = Date.now();
+
+    const maybePing = () => {
+        if (document.visibilityState !== "visible") return;
+        const now = Date.now();
+        if (now - lastPingAt >= KEEP_ALIVE_INTERVAL_MS) {
+            lastPingAt = now;
+            pingServerHealth(25000);
+        }
+    };
+
+    window.setInterval(maybePing, 60 * 1000);
+    document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && Date.now() - lastPingAt >= KEEP_ALIVE_INTERVAL_MS) {
+            lastPingAt = Date.now();
+            pingServerHealth(45000);
+        }
+    });
+}
+
 document.addEventListener("DOMContentLoaded", () => {
     initMobileDrawer();
     initPasswordToggles();
+    initColdStartSafeLogout();
+    initActiveTabKeepAlive();
 });

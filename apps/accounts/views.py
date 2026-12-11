@@ -6,7 +6,7 @@ from django.contrib import messages
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
-from django.views.decorators.http import require_http_methods, require_POST
+from django.views.decorators.http import require_http_methods
 from rest_framework import status
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -151,7 +151,7 @@ def login_verify_2fa_view(request: HttpRequest) -> HttpResponse:
     )
 
 
-@require_POST
+@require_http_methods(["GET", "POST"])
 def login_resend_2fa_view(request: HttpRequest) -> HttpResponse:
     """Emite un nuevo código de 6 dígitos con temporizador fresco de 60s y enfriamiento anti-spam."""
     if resolve_authenticated_user(request):
@@ -160,6 +160,9 @@ def login_resend_2fa_view(request: HttpRequest) -> HttpResponse:
     pending_user_id = request.session.get("sensice_2fa_user_id")
     if not pending_user_id:
         return redirect("login")
+
+    if request.method == "GET":
+        return redirect("login_verify_2fa")
 
     two_factor_service = TwoFactorService()
     try:
@@ -183,9 +186,14 @@ def login_resend_2fa_view(request: HttpRequest) -> HttpResponse:
     return redirect("login_verify_2fa")
 
 
-@require_POST
+@require_http_methods(["GET", "POST"])
 def login_cancel_2fa_view(request: HttpRequest) -> HttpResponse:
     """Cancela la verificación pendiente, limpia el desafío OTP y regresa al login."""
+    if request.method == "GET":
+        if request.session.get("sensice_2fa_user_id"):
+            return redirect("login_verify_2fa")
+        return redirect("login")
+
     pending_user_id = request.session.get("sensice_2fa_user_id")
     if pending_user_id:
         TwoFactorService().user_repo.clear_2fa_challenge(pending_user_id)
@@ -193,9 +201,22 @@ def login_cancel_2fa_view(request: HttpRequest) -> HttpResponse:
     return redirect("login")
 
 
-@require_POST
+@require_http_methods(["GET", "POST"])
 def logout_view(request: HttpRequest) -> HttpResponse:
-    """Cierre de sesión seguro estrictamente mediante POST + CSRF."""
+    """
+    Cierre de sesión seguro mediante POST + CSRF.
+    Si llega un GET (por ejemplo tras reactivación de cold-start en Render), nunca cierra
+    la sesión en GET (anti Logout-CSRF) y muestra confirmación limpia sin caer en HTTP 405.
+    """
+    if request.method == "GET":
+        if not resolve_authenticated_user(request):
+            return redirect("login")
+        return render(
+            request,
+            "accounts/logout_confirm.html",
+            {"page_title": "Confirmar Cierre de Sesión — SensIce"},
+        )
+
     AuthService.end_session(request, client_ip=get_client_ip(request))
     messages.success(request, "Has cerrado sesión correctamente.")
     return redirect("login")

@@ -228,9 +228,20 @@ class Step3AccountsAndRbacTests(SimpleTestCase):
 
     def test_logout_requires_post_and_clears_session(self) -> None:
         client = Client()
-        self._login(client, "operador@sensice.local", "Operador2026!")
-        self.assertEqual(client.get("/logout/").status_code, 405)
+        # Sin sesión activa, GET /logout/ redirige limpiamente a /login/ sin caer en HTTP 405
+        res_anon_get = client.get("/logout/")
+        self.assertEqual(res_anon_get.status_code, 302)
+        self.assertEqual(res_anon_get["Location"], "/login/")
 
+        self._login(client, "operador@sensice.local", "Operador2026!")
+
+        # Con sesión activa, GET /logout/ NUNCA cierra la sesión (anti Logout-CSRF) y muestra confirmación (sin 405)
+        res_auth_get = client.get("/logout/")
+        self.assertEqual(res_auth_get.status_code, 200)
+        self.assertContains(res_auth_get, "Confirmar Cierre de Sesión")
+        self.assertEqual(client.get("/dashboard/").status_code, 200)
+
+        # POST /logout/ destruye la sesión de forma efectiva
         res_logout = client.post("/logout/")
         self.assertEqual(res_logout.status_code, 302)
         self.assertEqual(res_logout["Location"], "/login/")
