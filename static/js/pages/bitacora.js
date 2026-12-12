@@ -189,7 +189,7 @@ class AuditLogPageController {
                 "tr",
                 { className: rowClass },
                 createEl("td", { attrs: { "data-label": "Fecha" } }, createEl("strong", { text: row.fecha_cl })),
-                createEl("td", { attrs: { "data-label": "Hora (Chile)" }, text: row.hora_cl }),
+                createEl("td", { attrs: { "data-label": "Hora" }, text: row.hora_cl }),
                 createEl("td", { attrs: { "data-label": "Equipo" }, text: row.codigo_equipo }),
                 createEl(
                     "td",

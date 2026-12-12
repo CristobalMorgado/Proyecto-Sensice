@@ -4,7 +4,7 @@
 {% block title %}Monitor en Vivo | SensIce{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=11">
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=12">
 {% endblock %}
 
 {% block app_content %}
@@ -31,7 +31,6 @@
                 <span class="monitor-meta-pill monitor-meta-pill--accent">
                     Rango seguro: <strong id="activeRangeText">2.0 °C a 8.0 °C</strong>
                 </span>
-                <span id="thresholdAuditText" class="form-hint"></span>
                 {% if SENSICE_CURRENT_USER.rol == "ADMIN" %}
                 <button
                     type="button"
@@ -51,7 +50,7 @@
 
         <div class="monitor-readout">
             <!-- Sub-tarjeta 1: Medidor Circular Térmico (Gauge) -->
-            <div class="monitor-readout__card monitor-readout__card--temp">
+            <div id="tempReadoutCard" class="monitor-readout__card monitor-readout__card--temp monitor-readout__card--temp-ok">
                 <div class="temp-gauge" aria-hidden="true">
                     <svg class="temp-gauge__svg" viewBox="0 0 64 64">
                         <circle class="temp-gauge__track" cx="32" cy="32" r="26"></circle>
@@ -62,13 +61,13 @@
 
                 <div class="monitor-readout__block">
                     <span class="monitor-readout__label">Temperatura Actual</span>
-                    <span id="currentTempDisplay" class="monitor-temp monitor-temp--ok">-- °C</span>
-                    <span id="tempZoneHint" class="monitor-readout__hint monitor-readout__hint--ok">Monitoreo activo</span>
+                    <span id="currentTempDisplay" class="monitor-temp monitor-temp--ok">--&nbsp;°C</span>
+                    <span id="tempZoneHint" class="monitor-readout__hint monitor-readout__hint--ok">Zona segura</span>
                 </div>
             </div>
 
             <!-- Sub-tarjeta 2: Suministro Eléctrico -->
-            <div class="monitor-readout__card monitor-readout__card--power">
+            <div id="powerReadoutCard" class="monitor-readout__card monitor-readout__card--power">
                 <div class="monitor-readout__card-head">
                     <span class="monitor-readout__label">Energía</span>
                     <span id="powerBadgePill" class="badge badge--ok">220V OK</span>
@@ -85,46 +84,43 @@
     </div>
 </section>
 
-<!-- PLANO 2: KPIs DE LA VENTANA CON MICRO-ACENTOS CRYO-AURORA -->
+<!-- PLANO 2: KPIs COMPACTOS DE LA VENTANA CON MICRO-ACENTOS CRYO-AURORA -->
 <section class="kpi-strip" aria-label="Resumen térmico de la ventana seleccionada">
     <article class="kpi-tile kpi-tile--cryo-min">
         <div class="kpi-tile__top">
-            <span class="kpi-tile__label">Mínima (Ventana)</span>
+            <span class="kpi-tile__label">Mínima Temperatura Registrada</span>
             <span class="kpi-tile__icon kpi-tile__icon--min" aria-hidden="true">↓</span>
         </div>
         <span id="kpiMinTemp" class="kpi-tile__value">-- °C</span>
     </article>
     <article class="kpi-tile kpi-tile--cryo-avg">
         <div class="kpi-tile__top">
-            <span class="kpi-tile__label">Promedio Térmico</span>
+            <span class="kpi-tile__label">Promedio de la Temperatura</span>
             <span class="kpi-tile__icon kpi-tile__icon--avg" aria-hidden="true">≈</span>
         </div>
         <span id="kpiAvgTemp" class="kpi-tile__value">-- °C</span>
     </article>
     <article class="kpi-tile kpi-tile--cryo-max">
         <div class="kpi-tile__top">
-            <span class="kpi-tile__label">Máxima (Ventana)</span>
+            <span class="kpi-tile__label">Máxima Temperatura Registrada</span>
             <span class="kpi-tile__icon kpi-tile__icon--max" aria-hidden="true">↑</span>
         </div>
         <span id="kpiMaxTemp" class="kpi-tile__value">-- °C</span>
     </article>
     <article class="kpi-tile kpi-tile--cryo-stock">
         <div class="kpi-tile__top">
-            <span class="kpi-tile__label">Insumos en Resguardo</span>
+            <span class="kpi-tile__label">Total Insumos Registrados</span>
             <span class="kpi-tile__icon kpi-tile__icon--stock" aria-hidden="true">✚</span>
         </div>
         <span id="kpiInsumosCount" class="kpi-tile__value">--</span>
     </article>
 </section>
 
-<!-- PLANO 3: CURVA TÉRMICA EN TIEMPO REAL (SUPERFICIE MÁS CLARA Y ZONA SEGURA SOMBREADA) -->
+<!-- PLANO 3: DASHBOARD EN TIEMPO REAL -->
 <section class="card monitor-chart-card">
     <div class="chart-toolbar">
         <div>
-            <h2 class="card__title">Curva Térmica en Tiempo Real</h2>
-            <p class="card__subtitle">
-                Avance horizontal continuo en vivo con <strong class="chart-safe-highlight">Zona Segura</strong> destacada · Usa 24 h / 7 d, zoom o el explorador horario para revisar historial.
-            </p>
+            <h2 class="card__title">Dashboard en Tiempo Real</h2>
         </div>
 
         <div class="btn-group">
@@ -140,15 +136,11 @@
     </div>
 
     <div class="afterburner-strip" aria-live="polite">
-        <div class="afterburner-strip__metrics">
-            <span class="afterburner-stat afterburner-stat--min">Mín: <strong id="stripMinTemp">-- °C</strong></span>
-            <span class="afterburner-stat afterburner-stat--max">Máx: <strong id="stripMaxTemp">-- °C</strong></span>
-            <span class="afterburner-stat afterburner-stat--safe">Seguro: <strong id="stripSafeRange">2.0 – 8.0 °C</strong></span>
-        </div>
         <div class="afterburner-strip__meta">
-            <span id="stripModeTag" class="badge badge--ok">OSCILOSCOPIO 1 Hz</span>
+            <span id="stripModeTag" class="badge badge--ok">EN VIVO · 1 Hz</span>
             <span id="stripPulseAge" class="afterburner-stat afterburner-stat--age">Último pulso: --</span>
         </div>
+        <strong id="chartRangeLabel" class="afterburner-strip__range">Sin datos</strong>
     </div>
 
     <div class="monitor-chart-stage">
@@ -157,22 +149,23 @@
         </div>
     </div>
 
-    <!-- Barra deslizadora de horario y controles de zoom del gráfico -->
+    <!-- Barra de scroll lateral del horario y controles de zoom del gráfico -->
     <div class="chart-controls">
-        <div class="chart-slider-block">
-            <div class="chart-slider-header">
-                <label for="chartPanSlider">Explorar horario del día</label>
-                <strong id="chartRangeLabel">Sin datos</strong>
-            </div>
-            <input
-                type="range"
-                id="chartPanSlider"
-                class="range-slider"
-                min="0"
-                max="100"
-                value="100"
-                aria-label="Desplazar horario del gráfico"
+        <div class="chart-scrollbar-wrap">
+            <div
+                id="chartScrollbar"
+                class="chart-scrollbar"
+                tabindex="0"
+                role="scrollbar"
+                aria-controls="liveTemperatureChart"
+                aria-orientation="horizontal"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow="100"
+                aria-label="Desplazar horario del día en el gráfico"
             >
+                <div class="chart-scrollbar__content" aria-hidden="true"></div>
+            </div>
         </div>
 
         <div class="chart-zoom-row">
@@ -194,18 +187,6 @@
             <button type="button" id="btnResetChartView" class="btn btn--ghost btn--sm">Ir al presente</button>
         </div>
     </div>
-</section>
-
-<!-- PANEL DE INCIDENTES ACTIVOS PENDIENTES DE CONFIRMACIÓN -->
-<section id="activeIncidentsSection" class="card card--critical is-hidden">
-    <div class="card__header">
-        <div>
-            <h2 class="card__title">Incidentes Activos Pendientes de Atención</h2>
-            <p class="card__subtitle">Confirma la atención una vez ejecutado el protocolo clínico de contingencia (quedará registrado tu nombre y hora oficial).</p>
-        </div>
-        <span id="activeIncidentsBadge" class="badge badge--critical">0 activos</span>
-    </div>
-    <div id="activeIncidentsList" class="incident-list"></div>
 </section>
 
 <!-- MODAL CONFIRMAR ATENCIÓN DE INCIDENTE (ACTIVO -> ATENDIDO) -->
@@ -244,5 +225,5 @@
 
 {% block page_js %}
 <script src="{% static 'vendor/chart.umd.min.js' %}?v=6"></script>
-<script type="module" src="{% static 'js/pages/monitor.js' %}?v=9"></script>
+<script type="module" src="{% static 'js/pages/monitor.js' %}?v=10"></script>
 {% endblock %}

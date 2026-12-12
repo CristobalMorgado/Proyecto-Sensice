@@ -50,7 +50,7 @@ class ThresholdsPageController {
         document.querySelectorAll("[data-preset-timeout]").forEach((btn) => {
             btn.addEventListener("click", () => {
                 if (this.inputTimeout) {
-                    this.inputTimeout.value = btn.getAttribute("data-preset-timeout") || "90";
+                    this.inputTimeout.value = btn.getAttribute("data-preset-timeout") || "60";
                 }
                 hideAlertBox(this.connErrorBox);
             });
@@ -125,7 +125,7 @@ class ThresholdsPageController {
 
     renderConnectivity(conn) {
         if (!conn) return;
-        if (this.inputTimeout) this.inputTimeout.value = String(conn.timeout_segundos ?? 90);
+        if (this.inputTimeout) this.inputTimeout.value = String(conn.timeout_segundos ?? 60);
         if (this.checkMaintenance) this.checkMaintenance.checked = Boolean(conn.modo_mantenimiento);
         if (this.connBadge) {
             if (conn.estado === "SIN_SENAL") {
@@ -163,8 +163,8 @@ class ThresholdsPageController {
 
         const timeoutSec = Number.parseInt(this.inputTimeout?.value || "", 10);
         const maintenance = Boolean(this.checkMaintenance?.checked);
-        if (!Number.isFinite(timeoutSec) || timeoutSec < 45 || timeoutSec > 3600) {
-            showAlertBox(this.connErrorBox, "El tiempo sin señal debe estar entre 45 y 3600 segundos.");
+        if (!Number.isFinite(timeoutSec) || timeoutSec < 30 || timeoutSec > 3600) {
+            showAlertBox(this.connErrorBox, "El tiempo sin señal debe estar entre 30 y 3600 segundos.");
             return;
         }
 

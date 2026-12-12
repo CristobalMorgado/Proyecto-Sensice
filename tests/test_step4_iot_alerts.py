@@ -396,11 +396,12 @@ class Step4IotAndAlertsTests(SimpleTestCase):
         fresh = self.equipo_repo.find_by_id(self.equipo_id)
         st_online = watchdog.evaluate_equipment(fresh, dispatch_async=False)
         self.assertEqual(st_online["estado"], "ONLINE")
+        self.assertEqual(st_online["timeout_segundos"], 60)
         self.assertTrue(st_online["online"])
         self.assertEqual(mock_send.call_count, 0)
 
-        # 2. Pasan 120 s (> 90 s por defecto) sin lecturas -> SIN_SENAL + 1 solo correo atómico
-        future_ts = datetime.now(timezone.utc) + timedelta(seconds=120)
+        # 2. Pasan 65 s (> 60 s por defecto) sin lecturas -> SIN_SENAL + 1 solo correo atómico
+        future_ts = datetime.now(timezone.utc) + timedelta(seconds=65)
         st_off_1 = watchdog.evaluate_equipment(fresh, now_utc=future_ts, dispatch_async=False)
         self.assertEqual(st_off_1["estado"], "SIN_SENAL")
         self.assertFalse(st_off_1["online"])

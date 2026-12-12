@@ -146,7 +146,7 @@ SENSICE = {
     "CLINIC_NAME": os.getenv("SENSICE_CLINIC_NAME", "Clínica Veterinaria").strip(),
     "DEFAULT_EQUIPMENT_CODE": os.getenv("SENSICE_DEFAULT_EQUIPMENT_CODE", "VET_COOLER_01").strip(),
     "DEFAULT_EQUIPMENT_NAME": os.getenv(
-        "SENSICE_DEFAULT_EQUIPMENT_NAME", "Refrigerador Principal de Vacunas"
+        "SENSICE_DEFAULT_EQUIPMENT_NAME", "Refrigerador Principal"
     ).strip(),
     "DEFAULT_EQUIPMENT_LOCATION": os.getenv(
         "SENSICE_DEFAULT_EQUIPMENT_LOCATION", "Área de Refrigeración Clínica"

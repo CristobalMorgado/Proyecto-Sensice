@@ -19,7 +19,7 @@ const GAUGE_CIRCUMFERENCE = 163.36;
 
 /**
  * Plugin Chart.js para pintar la franja sombreada de Zona Segura (temp_min a temp_max)
- * sobre el fondo más claro de la Curva Térmica Cryo-Aurora.
+ * sobre el fondo más claro del Dashboard Cryo-Aurora.
  */
 const cryoSafeZonePlugin = {
     id: "cryoSafeZone",
@@ -177,9 +177,12 @@ class LiveMonitorController {
         this.lastPulseDate = null;
         this.currentEquipo = null;
         this.currentThemeKey = "ok";
+        this.currentTempThemeKey = "ok";
         this.zoomPercent = 100; // 100 = vista completa; menor = más zoom de detalle
         this.panPercent = 100;  // 100 = anclado al presente ("En vivo")
         this.isChartExpanded = false;
+        this.isSyncingScrollbar = false;
+        this.pending24hFetch = false;
 
         this.emergencyContainer = document.getElementById("emergencyContainer");
         this.statusDot = document.getElementById("statusDot");
@@ -192,8 +195,9 @@ class LiveMonitorController {
         this.equipmentLocation = document.getElementById("equipmentLocation");
         this.lastTimestamp = document.getElementById("lastTimestamp");
         this.activeRangeText = document.getElementById("activeRangeText");
-        this.thresholdAuditText = document.getElementById("thresholdAuditText");
         this.preventiveNotice = document.getElementById("preventiveNotice");
+        this.tempReadoutCard = document.getElementById("tempReadoutCard");
+        this.powerReadoutCard = document.getElementById("powerReadoutCard");
         this.currentTempDisplay = document.getElementById("currentTempDisplay");
         this.tempGaugeArc = document.getElementById("tempGaugeArc");
         this.tempZoneHint = document.getElementById("tempZoneHint");
@@ -209,22 +213,15 @@ class LiveMonitorController {
 
         this.chartWrapper = document.getElementById("chartWrapper");
         this.btnToggleChartSize = document.getElementById("btnToggleChartSize");
-        this.panSlider = document.getElementById("chartPanSlider");
+        this.chartScrollbar = document.getElementById("chartScrollbar");
         this.zoomSlider = document.getElementById("chartZoomSlider");
         this.btnZoomIn = document.getElementById("btnZoomIn");
         this.btnZoomOut = document.getElementById("btnZoomOut");
         this.btnResetChartView = document.getElementById("btnResetChartView");
         this.chartRangeLabel = document.getElementById("chartRangeLabel");
         this.chartZoomLabel = document.getElementById("chartZoomLabel");
-        this.stripMinTemp = document.getElementById("stripMinTemp");
-        this.stripMaxTemp = document.getElementById("stripMaxTemp");
-        this.stripSafeRange = document.getElementById("stripSafeRange");
         this.stripModeTag = document.getElementById("stripModeTag");
         this.stripPulseAge = document.getElementById("stripPulseAge");
-
-        this.incidentsSection = document.getElementById("activeIncidentsSection");
-        this.incidentsBadge = document.getElementById("activeIncidentsBadge");
-        this.incidentsList = document.getElementById("activeIncidentsList");
 
         this.attendModal = new ModalController("attendIncidentModal");
         this.attendForm = document.getElementById("formAttendIncident");
@@ -233,6 +230,7 @@ class LiveMonitorController {
 
         this.initChart();
         this.bindEvents();
+        window.requestAnimationFrame(() => this.syncScrollbarPosition(100));
         this.fetchLiveSnapshot();
         this.startPolling();
         this.startLiveStripTicker();
@@ -254,8 +252,33 @@ class LiveMonitorController {
             window.setTimeout(() => this.chart?.resize(), 220);
         });
 
-        this.panSlider?.addEventListener("input", () => {
-            this.panPercent = Number(this.panSlider.value);
+        this.chartScrollbar?.addEventListener("scroll", () => {
+            if (this.isSyncingScrollbar || !this.chartScrollbar) return;
+            const maxScroll = this.chartScrollbar.scrollWidth - this.chartScrollbar.clientWidth;
+            if (maxScroll <= 0) return;
+
+            const nextPan = Math.max(
+                0,
+                Math.min(100, Math.round((this.chartScrollbar.scrollLeft / maxScroll) * 100))
+            );
+            this.panPercent = nextPan;
+            this.chartScrollbar.setAttribute("aria-valuenow", String(nextPan));
+
+            // Al desplazar la barra hacia atrás, activa exploración horaria del día
+            if (nextPan < 98) {
+                if (this.zoomPercent >= 100) {
+                    this.zoomPercent = 35;
+                    if (this.zoomSlider) this.zoomSlider.value = "35";
+                }
+                if (this.currentWindow === "recent" && !this.pending24hFetch) {
+                    this.currentWindow = "24h";
+                    this.updateWindowButtons("24h");
+                    this.pending24hFetch = true;
+                    this.fetchLiveSnapshot().finally(() => {
+                        this.pending24hFetch = false;
+                    });
+                }
+            }
             this.renderVisibleChartSlice();
         });
 
@@ -279,11 +302,13 @@ class LiveMonitorController {
         });
 
         this.btnResetChartView?.addEventListener("click", () => {
+            this.currentWindow = "recent";
+            this.updateWindowButtons("recent");
             this.zoomPercent = 100;
             this.panPercent = 100;
             if (this.zoomSlider) this.zoomSlider.value = "100";
-            if (this.panSlider) this.panSlider.value = "100";
-            this.renderVisibleChartSlice();
+            this.syncScrollbarPosition(100);
+            this.fetchLiveSnapshot();
         });
 
         this.attendForm?.addEventListener("submit", (event) => this.handleAttendSubmit(event));
@@ -296,18 +321,34 @@ class LiveMonitorController {
         });
     }
 
-    setWindow(windowKey) {
-        this.currentWindow = windowKey;
-        this.panPercent = 100;
-        this.zoomPercent = 100;
-        if (this.panSlider) this.panSlider.value = "100";
-        if (this.zoomSlider) this.zoomSlider.value = "100";
-
+    updateWindowButtons(windowKey) {
         document.querySelectorAll("[data-window]").forEach((btn) => {
             const active = btn.getAttribute("data-window") === windowKey;
             btn.className = active ? "btn btn--primary btn--sm" : "btn btn--secondary btn--sm";
             btn.setAttribute("aria-pressed", String(active));
         });
+    }
+
+    syncScrollbarPosition(percent) {
+        if (!this.chartScrollbar) return;
+        const maxScroll = this.chartScrollbar.scrollWidth - this.chartScrollbar.clientWidth;
+        if (maxScroll <= 0) return;
+        const clamped = Math.max(0, Math.min(100, Number(percent)));
+        this.isSyncingScrollbar = true;
+        this.chartScrollbar.scrollLeft = Math.round((maxScroll * clamped) / 100);
+        this.chartScrollbar.setAttribute("aria-valuenow", String(Math.round(clamped)));
+        window.requestAnimationFrame(() => {
+            this.isSyncingScrollbar = false;
+        });
+    }
+
+    setWindow(windowKey) {
+        this.currentWindow = windowKey;
+        this.panPercent = 100;
+        this.zoomPercent = 100;
+        if (this.zoomSlider) this.zoomSlider.value = "100";
+        this.syncScrollbarPosition(100);
+        this.updateWindowButtons(windowKey);
         this.fetchLiveSnapshot();
     }
 
@@ -360,7 +401,7 @@ class LiveMonitorController {
 
         const lastKnownTemp = Number(this.latestReading.temperatura);
         const lastKnownEvento = this.latestReading.evento || "NORMAL";
-        const timeoutMs = Number(this.currentConnectivity?.timeout_segundos || 90) * 1000;
+        const timeoutMs = Number(this.currentConnectivity?.timeout_segundos || 60) * 1000;
 
         for (let offset = LIVE_STRIP_CAPACITY - 1; offset >= 0; offset--) {
             const slotMs = nowMs - offset * 1000;
@@ -435,9 +476,10 @@ class LiveMonitorController {
 
     getTempColor(temp, evento, isOffline, equipo) {
         if (isOffline) return "#a78bfa";
-        if (evento === "CRITICO") return "#ef4444";
-        if (evento === "PREVENTIVO") return "#f59e0b";
-        if (equipo && (temp > equipo.temp_max || temp < equipo.temp_min)) return "#ef4444";
+        const outOfRange = equipo && (temp > equipo.temp_max || temp < equipo.temp_min);
+        if (outOfRange) {
+            return evento === "PREVENTIVO" ? "#f59e0b" : "#ef4444";
+        }
         return "#22d3ee";
     }
 
@@ -477,10 +519,10 @@ class LiveMonitorController {
                             if (this.currentConnectivity?.estado === "SIN_SENAL") {
                                 gradient.addColorStop(0, "rgba(167, 139, 250, 0.26)");
                                 gradient.addColorStop(1, "rgba(167, 139, 250, 0.02)");
-                            } else if (this.currentThemeKey === "critical") {
+                            } else if (this.currentTempThemeKey === "critical") {
                                 gradient.addColorStop(0, "rgba(248, 113, 113, 0.36)");
                                 gradient.addColorStop(1, "rgba(239, 68, 68, 0.02)");
-                            } else if (this.currentThemeKey === "warn") {
+                            } else if (this.currentTempThemeKey === "warn") {
                                 gradient.addColorStop(0, "rgba(251, 191, 36, 0.32)");
                                 gradient.addColorStop(1, "rgba(245, 158, 11, 0.02)");
                             } else {
@@ -597,7 +639,6 @@ class LiveMonitorController {
         this.equipmentTitle.textContent = `${equipo.nombre} (${equipo.codigo_equipo})`;
         this.equipmentLocation.textContent = equipo.ubicacion || "";
         this.activeRangeText.textContent = `${equipo.temp_min.toFixed(1)} °C a ${equipo.temp_max.toFixed(1)} °C`;
-        this.thresholdAuditText.textContent = `(Ajustado por: ${equipo.umbral_actualizado_por_nombre})`;
 
         if (this.connectivityBadge) {
             if (isOffline) {
@@ -642,32 +683,48 @@ class LiveMonitorController {
         const themeKey = estado === "CRITICO" ? "critical" : estado === "PREVENTIVO" ? "warn" : "ok";
         const labelMap = { OPTIMO: "ÓPTIMO", PREVENTIVO: "PREVENTIVO", CRITICO: "CRÍTICO" };
 
+        // Aísla el estado visual de Temperatura para que un corte eléctrico con batería activa no tiña de rojo la temperatura segura
+        let tempThemeKey = "ok";
+        if (ultima_lectura) {
+            const tempVal = Number(ultima_lectura.temperatura);
+            const outOfRange = tempVal > equipo.temp_max || tempVal < equipo.temp_min;
+            if (outOfRange) {
+                tempThemeKey =
+                    ultima_lectura.evento === "PREVENTIVO" || estado === "PREVENTIVO"
+                        ? "warn"
+                        : "critical";
+            }
+        }
+
         this.heroCard.className = `card monitor-hero card--${themeKey}`;
         this.statusDot.className = `status-dot status-dot--${themeKey}`;
         this.statusBadge.className = `badge badge--${themeKey}`;
         this.statusBadge.textContent = labelMap[estado] || estado;
-        this.currentTempDisplay.className = `monitor-temp monitor-temp--${themeKey}`;
+        if (this.tempReadoutCard) {
+            this.tempReadoutCard.className = `monitor-readout__card monitor-readout__card--temp monitor-readout__card--temp-${tempThemeKey}`;
+        }
+        this.currentTempDisplay.className = `monitor-temp monitor-temp--${tempThemeKey}`;
         if (this.tempGaugeArc) {
-            this.tempGaugeArc.setAttribute("class", `temp-gauge__arc temp-gauge__arc--${themeKey}`);
+            this.tempGaugeArc.setAttribute("class", `temp-gauge__arc temp-gauge__arc--${tempThemeKey}`);
         }
         if (this.tempZoneHint) {
             if (isOffline) {
                 this.tempZoneHint.className = "monitor-readout__hint monitor-readout__hint--offline";
                 this.tempZoneHint.textContent = "Sin señal · última lectura conocida (no es actual)";
             } else {
-                this.tempZoneHint.className = `monitor-readout__hint monitor-readout__hint--${themeKey}`;
+                this.tempZoneHint.className = `monitor-readout__hint monitor-readout__hint--${tempThemeKey}`;
                 this.tempZoneHint.textContent =
-                    themeKey === "critical"
+                    tempThemeKey === "critical"
                         ? "Desviación crítica activa"
-                        : themeKey === "warn"
+                        : tempThemeKey === "warn"
                         ? "1ra lectura fuera de umbral"
-                        : "Estable en zona segura";
+                        : "Zona segura";
             }
         }
         this.preventiveNotice.classList.toggle("is-hidden", estado !== "PREVENTIVO");
 
         if (ultima_lectura) {
-            this.currentTempDisplay.textContent = `${ultima_lectura.temperatura.toFixed(1)} °C`;
+            this.currentTempDisplay.textContent = `${ultima_lectura.temperatura.toFixed(1)}\u00A0°C`;
             this.lastTimestamp.textContent = formatChileDateTime(ultima_lectura.timestamp);
 
             if (this.tempGaugeArc) {
@@ -677,6 +734,12 @@ class LiveMonitorController {
             }
 
             const isPowerCut = ultima_lectura.estado_energia === "CORTE_220V";
+            if (this.powerReadoutCard) {
+                this.powerReadoutCard.className =
+                    isPowerCut && !isOffline
+                        ? "monitor-readout__card monitor-readout__card--power monitor-readout__card--power-warn"
+                        : "monitor-readout__card monitor-readout__card--power";
+            }
             this.powerStatusDisplay.className = isPowerCut
                 ? "power-indicator power-indicator--warn"
                 : "power-indicator power-indicator--ok";
@@ -701,8 +764,11 @@ class LiveMonitorController {
                     : "Suministro eléctrico estable";
             }
         } else {
-            this.currentTempDisplay.textContent = "-- °C";
+            this.currentTempDisplay.textContent = "--\u00A0°C";
             this.lastTimestamp.textContent = "Sin lecturas aún";
+            if (this.powerReadoutCard) {
+                this.powerReadoutCard.className = "monitor-readout__card monitor-readout__card--power";
+            }
             if (this.tempGaugeArc) {
                 this.tempGaugeArc.setAttribute("stroke-dashoffset", "140");
             }
@@ -727,11 +793,12 @@ class LiveMonitorController {
         this.lastPulseDate = ultima_lectura ? parseUtcIso(ultima_lectura.timestamp) : null;
         this.currentEquipo = equipo;
         this.currentThemeKey = themeKey;
+        this.currentTempThemeKey = tempThemeKey;
 
         this.seedLiveStripIfNeeded();
         this.updateStripAgeIndicator();
         this.renderVisibleChartSlice();
-        this.renderEmergencyBannersAndIncidents(incidentes_activos || [], conn);
+        this.renderEmergencyBanners(incidentes_activos || [], conn);
     }
 
     renderVisibleChartSlice() {
@@ -746,10 +813,6 @@ class LiveMonitorController {
         if (this.btnZoomIn) this.btnZoomIn.disabled = !canZoomOrPan || this.zoomPercent <= 10;
         if (this.btnZoomOut) this.btnZoomOut.disabled = !canZoomOrPan || this.zoomPercent >= 100;
 
-        if (this.stripSafeRange) {
-            this.stripSafeRange.textContent = `${equipo.temp_min.toFixed(1)} – ${equipo.temp_max.toFixed(1)} °C`;
-        }
-
         if (this.chartZoomLabel) {
             const detailFactor = Math.round(10000 / Math.max(10, this.zoomPercent)) / 100;
             this.chartZoomLabel.textContent =
@@ -758,7 +821,6 @@ class LiveMonitorController {
 
         // MODO 1: Osciloscopio en vivo estilo MSI Afterburner (Recientes + 100% presente)
         if (this.isLiveOscilloscopeActive() && this.liveStripPoints.length > 0) {
-            if (this.panSlider) this.panSlider.disabled = !canZoomOrPan;
             if (this.stripModeTag) {
                 this.stripModeTag.className = isOfflineNow ? "badge badge--offline" : "badge badge--ok";
                 this.stripModeTag.textContent = isOfflineNow ? "SIN SEÑAL" : "EN VIVO · 1 Hz";
@@ -778,14 +840,8 @@ class LiveMonitorController {
             const lastPt = strip[strip.length - 1];
             const tipColor = this.getTempColor(lastPt.temp, lastPt.evento, lastPt.offline, equipo);
 
-            if (this.stripMinTemp) {
-                this.stripMinTemp.textContent = `${Math.min(...values).toFixed(1)} °C`;
-            }
-            if (this.stripMaxTemp) {
-                this.stripMaxTemp.textContent = `${Math.max(...values).toFixed(1)} °C`;
-            }
             if (this.chartRangeLabel) {
-                this.chartRangeLabel.textContent = `${labels[0]} → ${labels[labels.length - 1]} (Avance en vivo 90 s · ${total} lecturas guardadas)`;
+                this.chartRangeLabel.textContent = `${labels[0]} → ${labels[labels.length - 1]}`;
             }
 
             this.chart.options.plugins.cryoSafeZone.tempMin = Number(equipo.temp_min);
@@ -813,7 +869,7 @@ class LiveMonitorController {
             return;
         }
 
-        // MODO 2: Explorador histórico (24h, 7d, o Zoom/Pan manual en Recientes)
+        // MODO 2: Explorador histórico (24h, 7d, o desplazamiento con scroll lateral)
         if (this.stripModeTag) {
             this.stripModeTag.className = "badge badge--ice";
             this.stripModeTag.textContent =
@@ -831,13 +887,8 @@ class LiveMonitorController {
                 Math.min(total, Math.round((total * this.zoomPercent) / 100))
             );
             const maxStart = total - visibleCount;
-            if (this.panSlider) {
-                this.panSlider.disabled = maxStart === 0 && this.currentWindow !== "recent";
-            }
             const startIndex = maxStart > 0 ? Math.round((maxStart * this.panPercent) / 100) : 0;
             visibleSlice = this.fullSeries.slice(startIndex, startIndex + visibleCount);
-        } else if (this.panSlider) {
-            this.panSlider.disabled = true;
         }
 
         if (this.chartRangeLabel) {
@@ -849,7 +900,7 @@ class LiveMonitorController {
                     visibleSlice[visibleSlice.length - 1].timestamp,
                     this.currentWindow === "7d"
                 );
-                this.chartRangeLabel.textContent = `${firstTs} → ${lastTs} (${visibleSlice.length} de ${total} lecturas · Histórico)`;
+                this.chartRangeLabel.textContent = `${firstTs} → ${lastTs} (${visibleSlice.length} de ${total})`;
             }
         }
 
@@ -869,13 +920,6 @@ class LiveMonitorController {
         const lastColor = lastItem
             ? this.getTempColor(lastItem.temperatura, lastItem.evento, false, equipo)
             : "#22d3ee";
-
-        if (this.stripMinTemp) {
-            this.stripMinTemp.textContent = values.length ? `${Math.min(...values).toFixed(1)} °C` : "-- °C";
-        }
-        if (this.stripMaxTemp) {
-            this.stripMaxTemp.textContent = values.length ? `${Math.max(...values).toFixed(1)} °C` : "-- °C";
-        }
 
         this.chart.options.plugins.cryoSafeZone.tempMin = Number(equipo.temp_min);
         this.chart.options.plugins.cryoSafeZone.tempMax = Number(equipo.temp_max);
@@ -901,9 +945,8 @@ class LiveMonitorController {
         this.chart.update("none");
     }
 
-    renderEmergencyBannersAndIncidents(incidents, conn = null) {
+    renderEmergencyBanners(incidents, conn = null) {
         clearElement(this.emergencyContainer);
-        clearElement(this.incidentsList);
 
         const showOfflineBanner =
             conn && conn.estado === "SIN_SENAL" && !conn.sin_senal_confirmado;
@@ -923,7 +966,6 @@ class LiveMonitorController {
 
         if (incidents.length === 0) {
             this.emergencyContainer.classList.toggle("is-hidden", !showOfflineBanner);
-            this.incidentsSection.classList.add("is-hidden");
             return;
         }
 
@@ -965,50 +1007,6 @@ class LiveMonitorController {
         }
 
         this.emergencyContainer.classList.remove("is-hidden");
-        this.incidentsSection.classList.remove("is-hidden");
-        this.incidentsBadge.textContent = `${incidents.length} episodio${incidents.length === 1 ? "" : "s"} activo${incidents.length === 1 ? "" : "s"}`;
-
-        for (const inc of incidents) {
-            const tipoTexto =
-                inc.tipo_alerta === "CORTE_220V"
-                    ? "Corte Eléctrico 220V (Confirmación global)"
-                    : inc.direccion_termica === "BAJA"
-                        ? "Desviación Térmica Baja / Congelamiento (Confirmación global)"
-                        : "Ruptura de Cadena de Frío (Confirmación global)";
-
-            const tempActual = Number(inc.ultima_temperatura ?? inc.temperatura_registrada).toFixed(1);
-            const tempPico = Number(inc.temp_extrema ?? inc.temperatura_registrada).toFixed(1);
-            const count = Number(inc.lecturas_en_episodio || 1);
-
-            const attendBtn = createEl("button", {
-                className: "btn btn--primary btn--sm",
-                text: "Confirmar Atención",
-                attrs: { type: "button" },
-            });
-            attendBtn.addEventListener("click", () => this.openAttendModal(inc));
-
-            const card = createEl(
-                "div",
-                { className: "incident-card" },
-                createEl(
-                    "div",
-                    { className: "stack-sm" },
-                    createEl("strong", { text: tipoTexto }),
-                    createEl(
-                        "div",
-                        { className: "incident-card__meta" },
-                        createEl("span", { text: `Inicio: ${formatChileDateTime(inc.timestamp)}` }),
-                        createEl("span", { text: `Actual: ${tempActual} °C (Pico: ${tempPico} °C)` }),
-                        createEl("span", { text: `Lecturas agrupadas: ${count}` }),
-                        createEl("span", {
-                            text: inc.notificado_smtp ? "Correo de alerta: Enviado" : "Correo de alerta: Pendiente",
-                        })
-                    )
-                ),
-                attendBtn
-            );
-            this.incidentsList.appendChild(card);
-        }
     }
 
     buildOfflineBanner(title, description) {

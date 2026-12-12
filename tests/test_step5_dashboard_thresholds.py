@@ -115,6 +115,10 @@ class Step5DashboardAndThresholdsTests(SimpleTestCase):
         page = client.get("/dashboard/")
         self.assertEqual(page.status_code, 200)
         self.assertContains(page, "vendor/chart.umd.min.js")
+        self.assertContains(page, "Dashboard en Tiempo Real")
+        self.assertContains(page, "Mínima Temperatura Registrada")
+        self.assertContains(page, "chartScrollbar")
+        self.assertNotContains(page, "activeIncidentsSection")
         self.assertIn("Content-Security-Policy", page)
 
         # Ventana 24h debe traer 2 lecturas ordenadas cronológicamente (4.2 -> 4.6)

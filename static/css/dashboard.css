@@ -174,7 +174,17 @@
     color: #f8fafc;
 }
 
+.monitor-meta-pill--accent {
+    padding: 0.34rem 0.82rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    background-color: rgba(14, 165, 233, 0.14);
+    border-color: rgba(56, 189, 248, 0.45);
+    color: #e0f2fe;
+}
+
 .monitor-meta-pill--accent strong {
+    font-size: 0.96rem;
     color: #7dd3fc;
 }
 
@@ -219,7 +229,23 @@
 .monitor-readout__card--temp {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
+    gap: 0.65rem;
+    transition: border-color 220ms ease, background-color 220ms ease;
+}
+
+.monitor-readout__card--temp-ok {
+    background-color: rgba(10, 26, 48, 0.94);
+    border-color: rgba(34, 211, 238, 0.45);
+}
+
+.monitor-readout__card--temp-warn {
+    background-color: rgba(45, 32, 14, 0.8);
+    border-color: rgba(245, 158, 11, 0.58);
+}
+
+.monitor-readout__card--temp-critical {
+    background-color: rgba(54, 16, 26, 0.84);
+    border-color: rgba(239, 68, 68, 0.65);
 }
 
 .monitor-readout__card--power {
@@ -227,6 +253,12 @@
     flex-direction: column;
     justify-content: space-between;
     gap: 0.35rem;
+    transition: border-color 220ms ease, background-color 220ms ease;
+}
+
+.monitor-readout__card--power-warn {
+    background-color: rgba(58, 36, 10, 0.84);
+    border-color: rgba(251, 191, 36, 0.68);
 }
 
 .monitor-readout__card-head {
@@ -318,9 +350,12 @@
 }
 
 .monitor-temp {
-    font-size: 1.85rem;
+    display: inline-block;
+    font-size: 1.58rem;
     font-weight: 900;
-    line-height: 1.05;
+    line-height: 1.08;
+    white-space: nowrap;
+    letter-spacing: -0.015em;
     font-variant-numeric: tabular-nums;
 }
 
@@ -352,23 +387,23 @@
     color: #fde68a;
 }
 
-/* --- Mini KPIs de Ventana (tono sutilmente elevado y diferenciado para lectura rápida) --- */
+/* --- KPIs Compactos Globales (Dashboard, Inventario y Bitácora) --- */
 .kpi-strip {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.85rem;
+    gap: 0.6rem;
 }
 
 .kpi-tile {
     background: linear-gradient(145deg, #142f50 0%, #0f223b 100%);
     border: 1px solid #275687;
-    border-top: 3px solid #38bdf8;
+    border-top: 2px solid #38bdf8;
     border-radius: var(--radius-md);
-    padding: 0.95rem 1.05rem;
+    padding: 0.52rem 0.78rem;
     display: flex;
     flex-direction: column;
-    gap: 0.3rem;
-    box-shadow: 0 6px 16px rgba(6, 11, 20, 0.32);
+    gap: 0.14rem;
+    box-shadow: 0 4px 12px rgba(6, 11, 20, 0.28);
 }
 
 .kpi-tile--ice {
@@ -412,16 +447,18 @@
 }
 
 .kpi-tile__label {
-    font-size: 0.74rem;
+    font-size: 0.66rem;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.03em;
+    line-height: 1.2;
     color: #cbd5e1;
 }
 
 .kpi-tile__value {
-    font-size: 1.4rem;
+    font-size: 1.08rem;
     font-weight: 800;
+    line-height: 1.15;
     color: #ffffff;
     font-variant-numeric: tabular-nums;
 }
@@ -431,17 +468,17 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
+    gap: 0.4rem;
 }
 
 .kpi-tile__icon {
-    width: 24px;
-    height: 24px;
-    border-radius: 6px;
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.78rem;
+    font-size: 0.7rem;
     font-weight: 800;
     flex-shrink: 0;
 }
@@ -506,7 +543,7 @@
     color: #c7d2fe;
 }
 
-/* --- Plano 3: Curva Térmica en Tiempo Real (contorno oscuro Cryo-Aurora + interior del gráfico levemente más claro) --- */
+/* --- Plano 3: Dashboard en Tiempo Real (contorno oscuro Cryo-Aurora + interior del gráfico levemente más claro) --- */
 .monitor-chart-card {
     background: linear-gradient(180deg, #0e1e34 0%, #0a1627 100%);
     border-color: #244773;
@@ -515,11 +552,6 @@
 
 .monitor-chart-card .card__subtitle {
     color: var(--text-secondary);
-}
-
-.chart-safe-highlight {
-    color: #6ee7b7;
-    font-weight: 700;
 }
 
 .monitor-chart-stage {
@@ -564,34 +596,66 @@
     height: 460px;
 }
 
-/* --- Controles Interactivos de Tiempo y Zoom en la base del gráfico --- */
+/* --- Controles Interactivos de Scroll Lateral Horario y Zoom en la base del gráfico --- */
 .chart-controls {
-    margin-top: 1rem;
-    padding-top: 0.9rem;
+    margin-top: 0.85rem;
+    padding-top: 0.75rem;
     border-top: 1px solid var(--border-subtle);
     display: flex;
     flex-direction: column;
-    gap: 0.85rem;
+    gap: 0.75rem;
 }
 
-.chart-slider-block {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
+.chart-scrollbar-wrap {
+    width: 100%;
 }
 
-.chart-slider-header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    font-size: 0.8rem;
-    color: var(--text-secondary);
+.chart-scrollbar {
+    width: 100%;
+    height: 20px;
+    overflow-x: scroll;
+    overflow-y: hidden;
+    border-radius: var(--radius-pill);
+    background-color: rgba(10, 22, 39, 0.88);
+    border: 1px solid rgba(125, 211, 252, 0.3);
+    scrollbar-color: #22d3ee #0e2038;
+    scrollbar-width: auto;
+    cursor: ew-resize;
 }
 
-.chart-slider-header strong {
-    color: var(--text-primary);
+.chart-scrollbar:focus-visible {
+    outline: 2px solid #38bdf8;
+    outline-offset: 2px;
+}
+
+.chart-scrollbar::-webkit-scrollbar {
+    height: 14px;
+}
+
+.chart-scrollbar::-webkit-scrollbar-track {
+    background: #0e2038;
+    border-radius: var(--radius-pill);
+}
+
+.chart-scrollbar::-webkit-scrollbar-thumb {
+    background: linear-gradient(90deg, #0ea5e9, #22d3ee);
+    border-radius: var(--radius-pill);
+    border: 2px solid #0e2038;
+    cursor: grab;
+}
+
+.chart-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(90deg, #38bdf8, #67e8f9);
+}
+
+.chart-scrollbar::-webkit-scrollbar-thumb:active {
+    cursor: grabbing;
+}
+
+.chart-scrollbar__content {
+    width: 400%;
+    min-width: 1600px;
+    height: 1px;
 }
 
 .chart-zoom-row {
@@ -667,32 +731,6 @@
     border-radius: 50%;
     background-color: var(--ice-400);
     animation: pulse-dot 1.8s infinite;
-}
-
-/* --- Tarjetas de Incidentes Activos --- */
-.incident-list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-}
-
-.incident-card {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-    padding: 0.95rem 1rem;
-    background-color: var(--bg-900);
-    border: 1px solid var(--status-critical-border);
-    border-radius: var(--radius-md);
-}
-
-.incident-card__meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem 1rem;
-    font-size: 0.85rem;
-    color: var(--text-secondary);
 }
 
 /* --- Presets de Umbrales --- */
@@ -772,7 +810,6 @@
     font-size: 0.8rem;
 }
 
-.afterburner-strip__metrics,
 .afterburner-strip__meta {
     display: flex;
     flex-wrap: wrap;
@@ -780,16 +817,10 @@
     gap: 0.65rem 1rem;
 }
 
-.afterburner-stat--min {
-    color: #34d399;
-}
-
-.afterburner-stat--max {
-    color: #f87171;
-}
-
-.afterburner-stat--safe {
-    color: #7dd3fc;
+.afterburner-strip__range {
+    color: #cbd5e1;
+    font-size: 0.78rem;
+    font-weight: 600;
 }
 
 .afterburner-stat--age {
@@ -819,8 +850,8 @@
     }
 
     .monitor-readout {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        min-width: 365px;
+        grid-template-columns: minmax(215px, 1.12fr) minmax(185px, 1fr);
+        min-width: 410px;
     }
 
     .kpi-strip {
@@ -833,11 +864,5 @@
 
     .chart-wrapper--expanded {
         height: 540px;
-    }
-
-    .incident-card {
-        flex-direction: row;
-        align-items: center;
-        justify-content: space-between;
     }
 }

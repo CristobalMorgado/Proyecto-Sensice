@@ -83,7 +83,7 @@ class ThresholdUpdateSerializer(serializers.Serializer):
 class ConnectivitySettingsSerializer(serializers.Serializer):
     """Valida configuración del Watchdog Sin Señal y Modo Mantenimiento (exclusivo ADMIN)."""
 
-    timeout_segundos = serializers.IntegerField(min_value=45, max_value=3600, required=False)
+    timeout_segundos = serializers.IntegerField(min_value=30, max_value=3600, required=False)
     modo_mantenimiento = serializers.BooleanField(required=False)
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:

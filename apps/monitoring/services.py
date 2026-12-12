@@ -40,8 +40,8 @@ app_logger = logging.getLogger("sensice.app")
 security_logger = logging.getLogger("sensice.security")
 
 THERMAL_EMAIL_ESCALATION_DELTA_C = 6.0
-DEFAULT_OFFLINE_TIMEOUT_SECONDS = 90
-MIN_OFFLINE_TIMEOUT_SECONDS = 45
+DEFAULT_OFFLINE_TIMEOUT_SECONDS = 60
+MIN_OFFLINE_TIMEOUT_SECONDS = 30
 MAX_OFFLINE_TIMEOUT_SECONDS = 3600
 WATCHDOG_POLL_INTERVAL_SECONDS = 15
 
@@ -1157,7 +1157,7 @@ class MonitorDashboardService:
 
         if selected_window == "24h":
             raw_series = self.lectura_repo.find_by_date_range(
-                equipo_id, start_utc=now_utc - timedelta(hours=24), limit=350
+                equipo_id, start_utc=now_utc - timedelta(hours=24), limit=600
             )
         elif selected_window == "7d":
             raw_series = self.lectura_repo.find_by_date_range(

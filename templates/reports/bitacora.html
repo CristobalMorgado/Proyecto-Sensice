@@ -4,7 +4,7 @@
 {% block title %}Bitácora y Reportes | SensIce{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=9">
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=12">
 {% endblock %}
 
 {% block app_content %}
@@ -102,7 +102,7 @@
             <thead>
                 <tr>
                     <th>Fecha</th>
-                    <th>Hora (Chile)</th>
+                    <th>Hora</th>
                     <th>Equipo</th>
                     <th class="cell-center">Temperatura</th>
                     <th class="cell-center">Suministro</th>
@@ -120,5 +120,5 @@
 {% endblock %}
 
 {% block page_js %}
-<script type="module" src="{% static 'js/pages/bitacora.js' %}?v=5"></script>
+<script type="module" src="{% static 'js/pages/bitacora.js' %}?v=6"></script>
 {% endblock %}

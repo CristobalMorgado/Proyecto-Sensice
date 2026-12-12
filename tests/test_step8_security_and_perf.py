@@ -72,7 +72,7 @@ class Step8SecurityAndPerformanceTests(SimpleTestCase):
         self.raw_api_key = generate_api_key()
         self.equipo_id = self.equipo_repo.create_equipment(
             codigo_equipo="VET_COOLER_01",
-            nombre="Refrigerador Principal de Vacunas",
+            nombre="Refrigerador Principal",
             ubicacion="Área de Refrigeración Clínica",
             temp_min=2.0,
             temp_max=8.0,

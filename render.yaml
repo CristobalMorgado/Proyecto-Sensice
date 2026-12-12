@@ -53,6 +53,6 @@ services:
       - key: SENSICE_DEFAULT_EQUIPMENT_CODE
         value: "VET_COOLER_01"
       - key: SENSICE_DEFAULT_EQUIPMENT_NAME
-        value: "Refrigerador Principal de Vacunas"
+        value: "Refrigerador Principal"
       - key: SENSICE_DEFAULT_EQUIPMENT_LOCATION
         value: "Área de Refrigeración Clínica"
