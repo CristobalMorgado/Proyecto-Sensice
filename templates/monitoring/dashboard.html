@@ -17,7 +17,7 @@
         <div class="monitor-hero__identity">
             <div class="monitor-hero__title-row">
                 <span id="statusDot" class="status-dot status-dot--ok" aria-hidden="true"></span>
-                <h1 id="equipmentTitle" class="monitor-hero__title">Refrigerador Principal ({{ SENSICE_EQUIPMENT_CODE }})</h1>
+                <h1 id="equipmentTitle" class="monitor-hero__title">{{ SENSICE_EQUIPMENT_NAME }}</h1>
                 <span id="statusBadge" class="badge badge--ok">CARGANDO...</span>
                 <span id="connectivityBadge" class="badge badge--ice">CONECTANDO...</span>
             </div>
@@ -225,5 +225,5 @@
 
 {% block page_js %}
 <script src="{% static 'vendor/chart.umd.min.js' %}?v=6"></script>
-<script type="module" src="{% static 'js/pages/monitor.js' %}?v=10"></script>
+<script type="module" src="{% static 'js/pages/monitor.js' %}?v=11"></script>
 {% endblock %}

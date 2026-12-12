@@ -14,7 +14,7 @@
             <div>
                 <h1 class="card__title">Configuración de Umbrales Térmicos</h1>
                 <p class="card__subtitle">
-                    Define los límites mínimo y máximo aceptables para <strong>{{ SENSICE_EQUIPMENT_CODE }}</strong>. Los cambios se aplican de inmediato al motor de alertas.
+                    Define los límites mínimo y máximo aceptables para <strong>{{ SENSICE_EQUIPMENT_NAME }}</strong>. Los cambios se aplican de inmediato al motor de alertas.
                 </p>
             </div>
             <span class="badge badge--ice">Exclusivo ADMIN</span>
@@ -91,9 +91,9 @@
 <section class="card" id="connectivitySettingsCard">
     <div class="card__header">
         <div>
-            <h2 class="card__title">Vigilancia de Conectividad (Detección Sin Señal / Wi-Fi)</h2>
+            <h2 class="card__title">Frecuencia de Medición y Vigilancia de Conectividad</h2>
             <p class="card__subtitle">
-                Define tras cuántos segundos sin pulsos se declara el nodo <strong>SIN SEÑAL</strong> (caída de Wi-Fi/Hotspot o apagado del Arduino) y permite pausar correos en Modo Mantenimiento.
+                Controla cada cuántos segundos el Arduino envía la temperatura (sincronización remota sin reprogramar) y tras cuántos segundos sin pulsos se declara <strong>SIN SEÑAL</strong>.
             </p>
         </div>
         <span id="connectivityConfigBadge" class="badge badge--ice">Cargando...</span>
@@ -101,7 +101,25 @@
 
     <div class="stack-md">
         <div>
-            <span class="form-label">Presets rápidos de tiempo sin señal</span>
+            <span class="form-label">Presets rápidos de frecuencia de medición del sensor</span>
+            <div class="preset-row">
+                <button type="button" class="btn btn--secondary btn--sm" data-preset-interval="10">
+                    Presentación / Demo (10 s)
+                </button>
+                <button type="button" class="btn btn--secondary btn--sm" data-preset-interval="20">
+                    Pruebas Rápidas (20 s)
+                </button>
+                <button type="button" class="btn btn--secondary btn--sm" data-preset-interval="60">
+                    Estándar (1 min / 60 s)
+                </button>
+                <button type="button" class="btn btn--secondary btn--sm" data-preset-interval="300">
+                    Operación Clínica (5 min / 300 s)
+                </button>
+            </div>
+        </div>
+
+        <div>
+            <span class="form-label">Presets rápidos de tiempo sin señal (Wi-Fi / apagado)</span>
             <div class="preset-row">
                 <button type="button" class="btn btn--secondary btn--sm" data-preset-timeout="60">
                     Modo Demostración (60 s)
@@ -116,7 +134,12 @@
         </div>
 
         <form id="formConnectivity" class="stack-md" autocomplete="off" novalidate>
-            <div class="form-grid form-grid--2">
+            <div class="form-grid form-grid--3">
+                <div class="form-group">
+                    <label class="form-label" for="telemetryInterval">Frecuencia de medición (segundos, 5–1800) *</label>
+                    <input type="number" step="5" min="5" max="1800" id="telemetryInterval" required class="form-input">
+                </div>
+
                 <div class="form-group">
                     <label class="form-label" for="connectivityTimeout">Tiempo máximo sin pulsos (segundos, 30–3600) *</label>
                     <input type="number" step="5" min="30" max="3600" id="connectivityTimeout" required class="form-input">
@@ -126,16 +149,20 @@
                     <span class="form-label">Modo Mantenimiento</span>
                     <label class="checkbox-row" for="connectivityMaintenance">
                         <input type="checkbox" id="connectivityMaintenance">
-                        Pausar correos de "Sin Señal" (útil al apagar el Arduino fuera de pruebas)
+                        Pausar correos de "Sin Señal"
                     </label>
                 </div>
             </div>
+
+            <p id="connectivityEffectiveHint" class="form-hint">
+                Los cortes de energía 220V se informan siempre al instante sin esperar el intervalo periódico.
+            </p>
 
             <div id="connectivityError" class="alert-box alert-box--error is-hidden" role="alert"></div>
 
             <div class="btn-group">
                 <button type="submit" id="btnSaveConnectivity" class="btn btn--primary">
-                    Guardar Vigilancia de Conectividad
+                    Guardar Frecuencia y Conectividad
                 </button>
             </div>
         </form>
@@ -144,5 +171,5 @@
 {% endblock %}
 
 {% block page_js %}
-<script type="module" src="{% static 'js/pages/umbrales.js' %}?v=7"></script>
+<script type="module" src="{% static 'js/pages/umbrales.js' %}?v=8"></script>
 {% endblock %}

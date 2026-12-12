@@ -157,10 +157,11 @@ class EquipoRepository(BaseRepository):
         equipo_id: str | ObjectId,
         *,
         timeout_segundos: int | None = None,
+        intervalo_envio_segundos: int | None = None,
         modo_mantenimiento: bool | None = None,
         admin_name: str,
     ) -> bool:
-        """Actualiza timeout del watchdog y/o modo mantenimiento (exclusivo ADMIN)."""
+        """Actualiza timeout del watchdog, frecuencia de envío IoT y/o modo mantenimiento (exclusivo ADMIN)."""
         oid = self.parse_object_id(equipo_id)
         set_fields: dict[str, Any] = {
             "conectividad.mantenimiento_actualizado_por": admin_name.strip(),
@@ -168,6 +169,8 @@ class EquipoRepository(BaseRepository):
         }
         if timeout_segundos is not None:
             set_fields["conectividad.timeout_segundos"] = int(timeout_segundos)
+        if intervalo_envio_segundos is not None:
+            set_fields["conectividad.intervalo_envio_segundos"] = int(intervalo_envio_segundos)
         if modo_mantenimiento is not None:
             set_fields["conectividad.modo_mantenimiento"] = bool(modo_mantenimiento)
             if not modo_mantenimiento:

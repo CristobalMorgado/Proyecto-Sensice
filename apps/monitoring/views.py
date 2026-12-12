@@ -17,6 +17,7 @@ from apps.monitoring.serializers import (
     ThresholdUpdateSerializer,
 )
 from apps.monitoring.services import (
+    DEFAULT_TELEMETRY_INTERVAL_SECONDS,
     ConnectivityWatchdogService,
     MonitorDashboardService,
     TelemetryAndAlertService,
@@ -103,6 +104,30 @@ class TelemetryIngestApiView(APIView):
             dispatch_async=True,
         )
         return Response(result["data"], status=result["http_status"])
+
+
+class DeviceConfigApiView(APIView):
+    """
+    Endpoint liviano para que el nodo Arduino UNO R4 WiFi consulte su frecuencia de envío
+    configurada por el ADMIN (autenticado mediante X-API-Key).
+    """
+
+    authentication_classes = [IoTApiKeyAuthentication]
+    permission_classes = [IsValidIoTDevice]
+
+    def get(self, request: Request) -> Response:
+        equipo = request.sensice_equipment
+        con = equipo.get("conectividad") or {}
+        intervalo = int(
+            con.get("intervalo_envio_segundos", DEFAULT_TELEMETRY_INTERVAL_SECONDS)
+        )
+        return Response(
+            {
+                "codigo_equipo": equipo["codigo_equipo"],
+                "intervalo_envio_segundos": intervalo,
+                "modo_mantenimiento": bool(con.get("modo_mantenimiento", False)),
+            }
+        )
 
 
 class LiveMonitorApiView(APIView):
@@ -197,6 +222,7 @@ class ConnectivitySettingsApiView(APIView):
         updated = service.update_settings(
             actor_admin=request.sensice_user,
             timeout_segundos=serializer.validated_data.get("timeout_segundos"),
+            intervalo_envio_segundos=serializer.validated_data.get("intervalo_envio_segundos"),
             modo_mantenimiento=serializer.validated_data.get("modo_mantenimiento"),
         )
         return Response({"conectividad": updated})

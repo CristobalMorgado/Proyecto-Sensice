@@ -636,7 +636,7 @@ class LiveMonitorController {
         const isOffline = conn.estado === "SIN_SENAL";
         const isMaintenance = Boolean(conn.modo_mantenimiento);
 
-        this.equipmentTitle.textContent = `${equipo.nombre} (${equipo.codigo_equipo})`;
+        this.equipmentTitle.textContent = equipo.nombre;
         this.equipmentLocation.textContent = equipo.ubicacion || "";
         this.activeRangeText.textContent = `${equipo.temp_min.toFixed(1)} °C a ${equipo.temp_max.toFixed(1)} °C`;
 

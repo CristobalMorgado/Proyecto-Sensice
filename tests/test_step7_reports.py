@@ -209,7 +209,8 @@ class Step7AuditLogAndReportsTests(SimpleTestCase):
         lines = [ln for ln in csv_text.strip().splitlines() if ln.strip()]
         self.assertTrue(lines[0].startswith("Fecha;Hora;Equipo;Temperatura"))
         self.assertEqual(len(lines), 2)  # Encabezado + 1 fila normal
-        self.assertIn("08-12-2026;09:30:00;VET_COOLER_01", lines[1])
+        self.assertIn("08-12-2026;09:30:00;Refrigerador Principal", lines[1])
+        self.assertNotIn("VET_COOLER_01", csv_text)
         self.assertNotIn("Pulso", csv_text)
         self.assertNotIn("SEREMI", csv_text)
         self.assertNotIn("SHA-256", csv_text)
@@ -235,7 +236,7 @@ class Step7AuditLogAndReportsTests(SimpleTestCase):
         self.assertIn("Lectura Normal", normal_text)
         self.assertNotIn("Resumen de Incidentes", normal_text)
         self.assertNotIn("11.8", normal_text)
-        for forbidden in ("Pulso", "SEREMI", "SHA-256", "Decreto", "Firma"):
+        for forbidden in ("Pulso", "SEREMI", "SHA-256", "Decreto", "Firma", "VET_COOLER_01"):
             self.assertNotIn(forbidden, normal_text)
 
         # PDF solo alertas y preventivos: NO debe incluir lecturas normales

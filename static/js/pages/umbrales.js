@@ -24,8 +24,10 @@ class ThresholdsPageController {
         this.equipStatus = document.getElementById("thresholdEquipStatus");
 
         this.formConn = document.getElementById("formConnectivity");
+        this.inputInterval = document.getElementById("telemetryInterval");
         this.inputTimeout = document.getElementById("connectivityTimeout");
         this.checkMaintenance = document.getElementById("connectivityMaintenance");
+        this.effectiveHint = document.getElementById("connectivityEffectiveHint");
         this.connErrorBox = document.getElementById("connectivityError");
         this.saveConnBtn = document.getElementById("btnSaveConnectivity");
         this.connBadge = document.getElementById("connectivityConfigBadge");
@@ -44,6 +46,24 @@ class ThresholdsPageController {
                 this.inputMin.value = btn.getAttribute("data-preset-min") || "2.0";
                 this.inputMax.value = btn.getAttribute("data-preset-max") || "8.0";
                 this.hideError();
+            });
+        });
+
+        document.querySelectorAll("[data-preset-interval]").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                const sec = Number.parseInt(btn.getAttribute("data-preset-interval") || "20", 10);
+                if (this.inputInterval) {
+                    this.inputInterval.value = String(sec);
+                }
+                // Ajusta sugerencia mínima de timeout sin señal si quedó demasiado bajo para la frecuencia elegida
+                if (this.inputTimeout) {
+                    const currentTimeout = Number.parseInt(this.inputTimeout.value || "60", 10);
+                    const minSafeTimeout = Math.max(60, sec * 2 + 15);
+                    if (!Number.isFinite(currentTimeout) || currentTimeout < minSafeTimeout) {
+                        this.inputTimeout.value = String(minSafeTimeout);
+                    }
+                }
+                hideAlertBox(this.connErrorBox);
             });
         });
 
@@ -68,7 +88,7 @@ class ThresholdsPageController {
     renderAudit(equipo) {
         this.inputMin.value = equipo.temp_min.toFixed(1);
         this.inputMax.value = equipo.temp_max.toFixed(1);
-        this.auditEquipName.textContent = `${equipo.nombre} (${equipo.codigo_equipo})`;
+        this.auditEquipName.textContent = equipo.nombre;
         this.auditCurrentRange.textContent = `${equipo.temp_min.toFixed(1)} °C a ${equipo.temp_max.toFixed(1)} °C`;
         this.auditUpdatedBy.textContent = equipo.umbral_actualizado_por_nombre || "Configuración Inicial";
         this.auditUpdatedAt.textContent = formatChileDateTime(equipo.umbral_actualizado_en);
@@ -125,8 +145,16 @@ class ThresholdsPageController {
 
     renderConnectivity(conn) {
         if (!conn) return;
-        if (this.inputTimeout) this.inputTimeout.value = String(conn.timeout_segundos ?? 60);
+        const intervalSec = conn.intervalo_envio_segundos ?? 20;
+        const timeoutSec = conn.timeout_segundos ?? 60;
+        const effectiveSec = conn.timeout_efectivo_segundos ?? timeoutSec;
+        if (this.inputInterval) this.inputInterval.value = String(intervalSec);
+        if (this.inputTimeout) this.inputTimeout.value = String(timeoutSec);
         if (this.checkMaintenance) this.checkMaintenance.checked = Boolean(conn.modo_mantenimiento);
+        if (this.effectiveHint) {
+            this.effectiveHint.textContent =
+                `El sensor enviará temperatura cada ${intervalSec} s (los cortes 220V se informan al instante). Umbral efectivo Sin Señal: ${effectiveSec} s.`;
+        }
         if (this.connBadge) {
             if (conn.estado === "SIN_SENAL") {
                 this.connBadge.className = "badge badge--offline";
@@ -136,7 +164,7 @@ class ThresholdsPageController {
                 this.connBadge.textContent = "MANTENIMIENTO";
             } else if (conn.online) {
                 this.connBadge.className = "badge badge--ok";
-                this.connBadge.textContent = "EN LÍNEA";
+                this.connBadge.textContent = `EN LÍNEA · cada ${intervalSec} s`;
             } else {
                 this.connBadge.className = "badge badge--ice";
                 this.connBadge.textContent = "EN ESPERA";
@@ -161,8 +189,13 @@ class ThresholdsPageController {
         event.preventDefault();
         hideAlertBox(this.connErrorBox);
 
+        const intervalSec = Number.parseInt(this.inputInterval?.value || "", 10);
         const timeoutSec = Number.parseInt(this.inputTimeout?.value || "", 10);
         const maintenance = Boolean(this.checkMaintenance?.checked);
+        if (!Number.isFinite(intervalSec) || intervalSec < 5 || intervalSec > 1800) {
+            showAlertBox(this.connErrorBox, "La frecuencia de medición debe estar entre 5 y 1800 segundos.");
+            return;
+        }
         if (!Number.isFinite(timeoutSec) || timeoutSec < 30 || timeoutSec > 3600) {
             showAlertBox(this.connErrorBox, "El tiempo sin señal debe estar entre 30 y 3600 segundos.");
             return;
@@ -171,11 +204,12 @@ class ThresholdsPageController {
         this.saveConnBtn.disabled = true;
         try {
             const res = await apiClient.put("monitor/connectivity/", {
+                intervalo_envio_segundos: intervalSec,
                 timeout_segundos: timeoutSec,
                 modo_mantenimiento: maintenance,
             });
             this.renderConnectivity(res.conectividad);
-            showToast("Configuración de conectividad actualizada.", "success");
+            showToast(`Frecuencia actualizada (${intervalSec} s) y conectividad guardada.`, "success");
         } catch (err) {
             showAlertBox(
                 this.connErrorBox,

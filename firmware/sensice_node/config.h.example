@@ -33,6 +33,7 @@
 #define SENSICE_SERVER_HOST     "sensice-web.onrender.com"
 #define SENSICE_SERVER_PORT     443
 #define SENSICE_LECTURAS_PATH   "/api/v1/lecturas/"
+#define SENSICE_CONFIG_PATH     "/api/v1/lecturas/config/"
 #define SENSICE_HEALTH_PATH     "/api/v1/health/"
 
 // ------------------------------------------------------------------------------

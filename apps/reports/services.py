@@ -269,6 +269,7 @@ class AuditReportService:
                     "hora_cl": hora_cl,
                     "fecha_hora_cl": fecha_hora_cl,
                     "codigo_equipo": equipo["codigo_equipo"],
+                    "nombre_equipo": equipo.get("nombre", "Refrigerador Principal"),
                     "temperatura": round(float(lec.get("temperatura", 0.0)), 2),
                     "estado_energia": lec.get("estado_energia", "NORMAL"),
                     "suministro_label": (
@@ -401,7 +402,7 @@ class AuditReportService:
                 [
                     sanitize_csv_cell(row["fecha_cl"]),
                     sanitize_csv_cell(row["hora_cl"]),
-                    sanitize_csv_cell(row["codigo_equipo"]),
+                    sanitize_csv_cell(row["nombre_equipo"]),
                     sanitize_csv_cell(f"{row['temperatura']:.2f}"),
                     sanitize_csv_cell(row["suministro_label"]),
                     sanitize_csv_cell(row["evento"]),
@@ -410,7 +411,7 @@ class AuditReportService:
             )
 
         date_tag = datetime.now(CHILE_TZ).strftime("%Y%m%d_%H%M")
-        filename = f"SensIce_Registro_{data['equipo']['codigo_equipo']}_{date_tag}.csv"
+        filename = f"SensIce_Registro_{date_tag}.csv"
         security_logger.info(
             "Usuario %s exportó CSV (%d registros, filtro=%s).",
             actor_user["email"],
@@ -465,7 +466,7 @@ class AuditReportService:
             rightMargin=1.5 * cm,
             topMargin=1.5 * cm,
             bottomMargin=1.5 * cm,
-            title=f"SensIce — Reporte de Registro Térmico ({equipo['codigo_equipo']})",
+            title=f"SensIce — Reporte de Registro Térmico ({equipo['nombre']})",
             author=actor_user["nombre"],
         )
 
@@ -515,7 +516,7 @@ class AuditReportService:
         header_text = [
             Paragraph("SensIce — Reporte de Registro Térmico", title_style),
             Paragraph(
-                f"Monitoreo de Cadena de Frío · Equipo: <b>{equipo['nombre']} ({equipo['codigo_equipo']})</b>",
+                f"Monitoreo de Cadena de Frío · Equipo: <b>{equipo['nombre']}</b>",
                 subtitle_style,
             ),
         ]
@@ -670,7 +671,7 @@ class AuditReportService:
                 [
                     Paragraph(row["fecha_cl"], cell_style),
                     Paragraph(row["hora_cl"], cell_style),
-                    Paragraph(row["codigo_equipo"], cell_style),
+                    Paragraph(row["nombre_equipo"], cell_style),
                     Paragraph(f"{row['temperatura']:.1f} °C", cell_style),
                     Paragraph(row["suministro_label"], cell_style),
                     Paragraph(row["descripcion_evento"], cell_style),
@@ -704,7 +705,7 @@ class AuditReportService:
         buffer.close()
 
         date_tag = datetime.now(CHILE_TZ).strftime("%Y%m%d_%H%M")
-        filename = f"SensIce_Reporte_{equipo['codigo_equipo']}_{date_tag}.pdf"
+        filename = f"SensIce_Reporte_{date_tag}.pdf"
         security_logger.info(
             "Usuario %s exportó PDF (%d registros, filtro=%s).",
             actor_user["email"],

@@ -27,6 +27,10 @@
 
 #include "config.h"
 
+#ifndef SENSICE_CONFIG_PATH
+#define SENSICE_CONFIG_PATH "/api/v1/lecturas/config/"
+#endif
+
 // ------------------------------------------------------------------------------
 // Constantes de operación y tiempos de espera
 // ------------------------------------------------------------------------------
@@ -34,6 +38,10 @@ static const unsigned long WIFI_CONNECT_TIMEOUT_MS = 12000UL;
 static const unsigned long DHCP_WAIT_TIMEOUT_MS    = 6000UL;
 static const unsigned long HEALTH_TIMEOUT_MS       = 55000UL; // Soporta cold-start de Render Free
 static const unsigned long POST_TIMEOUT_MS         = 45000UL;
+static const unsigned long CONFIG_TIMEOUT_MS       = 15000UL;
+static const unsigned long CONFIG_POLL_INTERVAL_MS = 20000UL; // Revisa cambios remotos si intervalo > 30 s
+static const unsigned long MIN_REMOTE_INTERVAL_MS  = 5000UL;
+static const unsigned long MAX_REMOTE_INTERVAL_MS  = 1800000UL;
 static const unsigned long POWER_POLL_INTERVAL_MS  = 250UL;
 static const uint8_t       POWER_DEBOUNCE_TICKS    = 2;       // 2 x 250 ms = 500 ms estable
 static const uint8_t       SENSOR_MAX_RETRIES      = 3;
@@ -58,12 +66,14 @@ WiFiSSLClient sslClient;
 // ------------------------------------------------------------------------------
 // Estado interno no bloqueante
 // ------------------------------------------------------------------------------
-unsigned long lastTelemetryMs   = 0;
-unsigned long lastPowerPollMs   = 0;
-bool          lastPowerNormal   = true;
-bool          candidatePower    = true;
-uint8_t       powerStableCount  = 0;
-bool          firstSendPending  = true;
+unsigned long currentTelemetryIntervalMs = TELEMETRY_INTERVAL_MS;
+unsigned long lastTelemetryMs            = 0;
+unsigned long lastConfigPollMs           = 0;
+unsigned long lastPowerPollMs            = 0;
+bool          lastPowerNormal            = true;
+bool          candidatePower             = true;
+uint8_t       powerStableCount           = 0;
+bool          firstSendPending           = true;
 
 // ------------------------------------------------------------------------------
 // Utilidades de matriz LED y validación de configuración
@@ -228,7 +238,7 @@ int readHttpResponse(unsigned long timeoutMs, String &bodyPreview) {
       }
     } else {
       char c = static_cast<char>(sslClient.read());
-      if (bodyPreview.length() < 320) {
+      if (bodyPreview.length() < 512) {
         bodyPreview += c;
       }
     }
@@ -266,6 +276,66 @@ void wakeUpRenderBackend() {
   int code = readHttpResponse(HEALTH_TIMEOUT_MS, body);
   Serial.print("[HTTPS] Health check -> HTTP ");
   Serial.println(code);
+}
+
+// ------------------------------------------------------------------------------
+// Sincronización remota del intervalo de medición configurado por el ADMIN en web
+// ------------------------------------------------------------------------------
+void applyRemoteIntervalFromJson(const String &body) {
+  const char *key = "\"intervalo_envio_segundos\"";
+  int keyIdx = body.indexOf(key);
+  if (keyIdx < 0) {
+    return;
+  }
+  int colonIdx = body.indexOf(':', keyIdx + static_cast<int>(strlen(key)));
+  if (colonIdx < 0) {
+    return;
+  }
+  int pos = colonIdx + 1;
+  while (pos < static_cast<int>(body.length()) && (body.charAt(pos) == ' ' || body.charAt(pos) == '\t')) {
+    pos++;
+  }
+  long parsedSec = body.substring(pos).toInt();
+  if (parsedSec < 5 || parsedSec > 1800) {
+    return;
+  }
+  unsigned long nextMs = static_cast<unsigned long>(parsedSec) * 1000UL;
+  if (nextMs < MIN_REMOTE_INTERVAL_MS || nextMs > MAX_REMOTE_INTERVAL_MS) {
+    return;
+  }
+  if (nextMs != currentTelemetryIntervalMs) {
+    currentTelemetryIntervalMs = nextMs;
+    Serial.print("[CONFIG] Frecuencia actualizada remotamente desde la web: cada ");
+    Serial.print(parsedSec);
+    Serial.println(" s");
+  }
+}
+
+void pollRemoteConfig() {
+  if (!ensureWifiConnected()) {
+    return;
+  }
+  sslClient.stop();
+  if (!sslClient.connect(SENSICE_SERVER_HOST, SENSICE_SERVER_PORT)) {
+    return;
+  }
+  sslClient.print("GET ");
+  sslClient.print(SENSICE_CONFIG_PATH);
+  sslClient.println(" HTTP/1.1");
+  sslClient.print("Host: ");
+  sslClient.println(SENSICE_SERVER_HOST);
+  sslClient.println("User-Agent: SensIce-ArduinoR4/1.1");
+  sslClient.println("Accept: application/json");
+  sslClient.print("X-API-Key: ");
+  sslClient.println(SENSICE_API_KEY);
+  sslClient.println("Connection: close");
+  sslClient.println();
+
+  String body = "";
+  int code = readHttpResponse(CONFIG_TIMEOUT_MS, body);
+  if (code == 200) {
+    applyRemoteIntervalFromJson(body);
+  }
 }
 
 // ------------------------------------------------------------------------------
@@ -340,6 +410,10 @@ bool sendTelemetryReading(float tempC, bool isPowerNormal, const char *reason) {
     if (statusCode == 200 || statusCode == 201) {
       Serial.print("[HTTPS] Detalle: ");
       Serial.println(responseBody);
+
+      // Aplica al vuelo cualquier cambio de frecuencia definido por el ADMIN en la web
+      applyRemoteIntervalFromJson(responseBody);
+      lastConfigPollMs = millis();
 
       // Actualiza Matriz LED según estado real confirmado por el servidor
       if (!isPowerNormal) {
@@ -490,8 +564,14 @@ void loop() {
     }
   }
 
-  // 3. Envío periódico de telemetría térmica
-  if ((nowMs - lastTelemetryMs) >= TELEMETRY_INTERVAL_MS) {
+  // 3. Si el intervalo configurado es largo (> 30 s), verifica cada 20 s si el ADMIN lo redujo en la web
+  if (currentTelemetryIntervalMs > 30000UL && (nowMs - lastConfigPollMs) >= CONFIG_POLL_INTERVAL_MS) {
+    lastConfigPollMs = nowMs;
+    pollRemoteConfig();
+  }
+
+  // 4. Envío periódico de telemetría térmica (frecuencia dinámica sincronizada con la web)
+  if ((nowMs - lastTelemetryMs) >= currentTelemetryIntervalMs) {
     sampleAndDispatch("PERIODICO", lastPowerNormal);
   }
 }

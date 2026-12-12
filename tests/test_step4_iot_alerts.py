@@ -485,6 +485,80 @@ class Step4IotAndAlertsTests(SimpleTestCase):
         res_ack = op_client.post("/api/v1/monitor/connectivity/ack/", data="{}", content_type="application/json")
         self.assertEqual(res_ack.status_code, 200)
 
+    def test_admin_controls_sampling_interval_synced_to_arduino_and_protects_watchdog(self) -> None:
+        from datetime import datetime, timedelta, timezone
+
+        anon = Client()
+        # Endpoint de configuración IoT exige X-API-Key válida (401 sin clave)
+        self.assertEqual(anon.get("/api/v1/lecturas/config/").status_code, 401)
+
+        # Con API Key válida devuelve frecuencia inicial (20 s)
+        cfg_init = anon.get(
+            "/api/v1/lecturas/config/",
+            HTTP_X_API_KEY=self.raw_api_key,
+        )
+        self.assertEqual(cfg_init.status_code, 200)
+        self.assertEqual(cfg_init.json()["intervalo_envio_segundos"], 20)
+
+        # OPERADOR no puede cambiar frecuencia (403)
+        op_client = Client()
+        login_with_2fa(op_client, "activo@sensice.local", "Operador2026!")
+        self.assertEqual(
+            op_client.put(
+                "/api/v1/monitor/connectivity/",
+                data=json.dumps({"intervalo_envio_segundos": 10}),
+                content_type="application/json",
+            ).status_code,
+            403,
+        )
+
+        # ADMIN cambia frecuencia a 10 s (modo presentación) y Arduino la recibe en POST /lecturas/ y GET /config/
+        admin_client = Client()
+        login_with_2fa(admin_client, "admin@sensice.local", "AdminSegura2026!")
+        res_10 = admin_client.put(
+            "/api/v1/monitor/connectivity/",
+            data=json.dumps({"intervalo_envio_segundos": 10}),
+            content_type="application/json",
+        )
+        self.assertEqual(res_10.status_code, 200)
+        self.assertEqual(res_10.json()["conectividad"]["intervalo_envio_segundos"], 10)
+
+        post_res = anon.post(
+            "/api/v1/lecturas/",
+            data=json.dumps({"temperatura": 4.5, "estado_energia": "NORMAL"}),
+            content_type="application/json",
+            HTTP_X_API_KEY=self.raw_api_key,
+        )
+        self.assertEqual(post_res.status_code, 200)
+        self.assertEqual(post_res.json()["intervalo_envio_segundos"], 10)
+
+        cfg_10 = anon.get("/api/v1/lecturas/config/", HTTP_X_API_KEY=self.raw_api_key)
+        self.assertEqual(cfg_10.status_code, 200)
+        self.assertEqual(cfg_10.json()["intervalo_envio_segundos"], 10)
+
+        # Si ADMIN sube a 300 s (5 min), el watchdog eleva timeout efectivo a 615 s para evitar falsas alertas SIN_SENAL
+        res_300 = admin_client.put(
+            "/api/v1/monitor/connectivity/",
+            data=json.dumps({"intervalo_envio_segundos": 300, "timeout_segundos": 60}),
+            content_type="application/json",
+        )
+        self.assertEqual(res_300.status_code, 200)
+        self.assertEqual(res_300.json()["conectividad"]["timeout_efectivo_segundos"], 615)
+
+        watchdog = ConnectivityWatchdogService(
+            equipo_repo=self.equipo_repo,
+            lectura_repo=self.lectura_repo,
+            usuario_repo=self.user_repo,
+        )
+        fresh = self.equipo_repo.find_by_id(self.equipo_id)
+        # Tras 180 s (dentro del ciclo normal de 5 min), el sensor sigue ONLINE
+        st_mid = watchdog.evaluate_equipment(
+            fresh,
+            now_utc=datetime.now(timezone.utc) + timedelta(seconds=180),
+            dispatch_async=False,
+        )
+        self.assertEqual(st_mid["estado"], "ONLINE")
+
 
 class EmailTransportTests(SimpleTestCase):
     """Valida despacho HTTPS vía puente Google Apps Script (puerto 443) y respaldo SMTP local."""

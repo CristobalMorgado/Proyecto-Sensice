@@ -6,6 +6,7 @@ from apps.monitoring import views
 
 urlpatterns = [
     path("lecturas/", views.TelemetryIngestApiView.as_view(), name="api_iot_ingest"),
+    path("lecturas/config/", views.DeviceConfigApiView.as_view(), name="api_iot_config"),
     path("monitor/live/", views.LiveMonitorApiView.as_view(), name="api_monitor_live"),
     path(
         "monitor/connectivity/",

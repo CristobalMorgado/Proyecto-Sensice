@@ -43,6 +43,9 @@ THERMAL_EMAIL_ESCALATION_DELTA_C = 6.0
 DEFAULT_OFFLINE_TIMEOUT_SECONDS = 60
 MIN_OFFLINE_TIMEOUT_SECONDS = 30
 MAX_OFFLINE_TIMEOUT_SECONDS = 3600
+DEFAULT_TELEMETRY_INTERVAL_SECONDS = 20
+MIN_TELEMETRY_INTERVAL_SECONDS = 5
+MAX_TELEMETRY_INTERVAL_SECONDS = 1800
 WATCHDOG_POLL_INTERVAL_SECONDS = 15
 
 _watchdog_lock = threading.Lock()
@@ -229,10 +232,10 @@ class TelemetryAndAlertService:
         }
 
         if tipo_alerta == "CORTE_220V":
-            subject = f"[EMERGENCIA CORTE DE LUZ] {equipo['codigo_equipo']} — {clinic_name}"
+            subject = f"[EMERGENCIA CORTE DE LUZ] {context['nombre_equipo']} — {clinic_name}"
             plain = (
                 f"ALERTA CRITICA DE CORTE DE SUMINISTRO ELECTRICO ({clinic_name})\n"
-                f"Equipo: {context['nombre_equipo']} ({equipo['codigo_equipo']})\n"
+                f"Equipo: {context['nombre_equipo']}\n"
                 f"Ubicación: {context['ubicacion']}\n"
                 f"Fecha/Hora oficial: {fecha_chile}\n"
                 f"Temperatura actual: {context['temperatura']} °C\n"
@@ -244,11 +247,11 @@ class TelemetryAndAlertService:
         elif tipo_alerta == "TEMP_RECUPERADA":
             subject = (
                 f"[NORMALIZADO] {context['temperatura']} °C en "
-                f"{equipo['codigo_equipo']} — {clinic_name}"
+                f"{context['nombre_equipo']} — {clinic_name}"
             )
             plain = (
                 f"NORMALIZACION DE TEMPERATURA ({clinic_name})\n"
-                f"Equipo: {context['nombre_equipo']} ({equipo['codigo_equipo']})\n"
+                f"Equipo: {context['nombre_equipo']}\n"
                 f"Ubicación: {context['ubicacion']}\n"
                 f"Fecha/Hora oficial: {fecha_chile}\n"
                 f"Temperatura actual: {context['temperatura']} °C "
@@ -257,10 +260,10 @@ class TelemetryAndAlertService:
             )
             html = render_to_string("emails/alert_temp_recovered.html", context)
         elif tipo_alerta == "ENERGIA_RESTAURADA":
-            subject = f"[ENERGIA RESTAURADA 220V] {equipo['codigo_equipo']} — {clinic_name}"
+            subject = f"[ENERGIA RESTAURADA 220V] {context['nombre_equipo']} — {clinic_name}"
             plain = (
                 f"SUMINISTRO ELECTRICO 220V RESTAURADO ({clinic_name})\n"
-                f"Equipo: {context['nombre_equipo']} ({equipo['codigo_equipo']})\n"
+                f"Equipo: {context['nombre_equipo']}\n"
                 f"Ubicación: {context['ubicacion']}\n"
                 f"Fecha/Hora oficial: {fecha_chile}\n"
                 f"Temperatura actual: {context['temperatura']} °C "
@@ -271,12 +274,12 @@ class TelemetryAndAlertService:
             prefix = "[ESCALAMIENTO ±6 °C]" if es_escalamiento else "[ALERTA CADENA DE FRIO]"
             subject = (
                 f"{prefix} {context['temperatura']} °C en "
-                f"{equipo['codigo_equipo']} — {clinic_name}"
+                f"{context['nombre_equipo']} — {clinic_name}"
             )
             plain = (
                 f"ALERTA CRITICA DE RUPTURA DE CADENA DE FRIO ({clinic_name})\n"
                 f"Motivo: {tipo_desviacion}.\n"
-                f"Equipo: {context['nombre_equipo']} ({equipo['codigo_equipo']})\n"
+                f"Equipo: {context['nombre_equipo']}\n"
                 f"Ubicación: {context['ubicacion']}\n"
                 f"Fecha/Hora oficial: {fecha_chile}\n"
                 f"Temperatura registrada: {context['temperatura']} °C "
@@ -670,11 +673,17 @@ class TelemetryAndAlertService:
             if saved_inc:
                 incidente_payload = serialize_incident(saved_inc)
 
+        con_cfg = fresh_equipo.get("conectividad") or {}
+        intervalo_envio = int(
+            con_cfg.get("intervalo_envio_segundos", DEFAULT_TELEMETRY_INTERVAL_SECONDS)
+        )
+
         return {
             "http_status": http_status,
             "data": {
                 "lectura_id": str(lectura_id),
                 "codigo_equipo": fresh_equipo["codigo_equipo"],
+                "intervalo_envio_segundos": intervalo_envio,
                 "timestamp": to_utc_iso(server_ts),
                 "temperatura": round(float(temperatura), 2),
                 "estado_energia": estado_energia,
@@ -736,6 +745,9 @@ class TelemetryAndAlertService:
 def serialize_equipment(doc: dict[str, Any]) -> dict[str, Any]:
     con = doc.get("conectividad") or {}
     timeout_seg = int(con.get("timeout_segundos", DEFAULT_OFFLINE_TIMEOUT_SECONDS))
+    intervalo_seg = int(
+        con.get("intervalo_envio_segundos", DEFAULT_TELEMETRY_INTERVAL_SECONDS)
+    )
     return {
         "id": str(doc["_id"]),
         "codigo_equipo": doc["codigo_equipo"],
@@ -749,6 +761,7 @@ def serialize_equipment(doc: dict[str, Any]) -> dict[str, Any]:
         ),
         "umbral_actualizado_en": to_utc_iso(doc.get("umbral_actualizado_en")),
         "conectividad_timeout_segundos": timeout_seg,
+        "intervalo_envio_segundos": intervalo_seg,
         "modo_mantenimiento": bool(con.get("modo_mantenimiento", False)),
     }
 
@@ -793,10 +806,10 @@ class ConnectivityWatchdogService:
             "tiempo_sin_pulso": tiempo_str,
             "timeout_segundos": timeout_segundos,
         }
-        subject = f"[SIN SEÑAL] Nodo {equipo['codigo_equipo']} dejó de reportar — {clinic_name}"
+        subject = f"[SIN SEÑAL] {context['nombre_equipo']} dejó de reportar — {clinic_name}"
         plain = (
             f"ALERTA DE CONECTIVIDAD — NODO SIN SEÑAL ({clinic_name})\n"
-            f"Equipo: {context['nombre_equipo']} ({equipo['codigo_equipo']})\n"
+            f"Equipo: {context['nombre_equipo']}\n"
             f"Última lectura recibida: {ultima_fecha_chile}\n"
             f"Última temperatura conocida: {temp_str} °C (NO corresponde al estado actual)\n"
             f"Tiempo sin reportar: {tiempo_str} (umbral configurado: {timeout_segundos} s)\n\n"
@@ -825,10 +838,10 @@ class ConnectivityWatchdogService:
             "temp_min": f"{temp_min:.1f}",
             "temp_max": f"{temp_max:.1f}",
         }
-        subject = f"[CONEXIÓN RESTAURADA] Nodo {equipo['codigo_equipo']} en línea — {clinic_name}"
+        subject = f"[CONEXIÓN RESTAURADA] {context['nombre_equipo']} en línea — {clinic_name}"
         plain = (
             f"CONEXION RESTAURADA ({clinic_name})\n"
-            f"Equipo: {context['nombre_equipo']} ({equipo['codigo_equipo']})\n"
+            f"Equipo: {context['nombre_equipo']}\n"
             f"Fecha/Hora oficial: {fecha_chile}\n"
             f"Temperatura actual: {context['temperatura']} °C "
             f"(Rango: {context['temp_min']} °C a {context['temp_max']} °C)\n"
@@ -923,6 +936,10 @@ class ConnectivityWatchdogService:
         now = _ensure_utc(now_utc) or datetime.now(timezone.utc)
         con = dict(equipo.get("conectividad") or {})
         timeout_segundos = int(con.get("timeout_segundos", DEFAULT_OFFLINE_TIMEOUT_SECONDS))
+        intervalo_envio_segundos = int(
+            con.get("intervalo_envio_segundos", DEFAULT_TELEMETRY_INTERVAL_SECONDS)
+        )
+        effective_timeout = max(timeout_segundos, intervalo_envio_segundos * 2 + 15)
         modo_mantenimiento = bool(con.get("modo_mantenimiento", False))
 
         if latest_reading is None:
@@ -942,6 +959,8 @@ class ConnectivityWatchdogService:
                 "estado": "MANTENIMIENTO" if modo_mantenimiento else "ESPERANDO",
                 "online": False,
                 "timeout_segundos": timeout_segundos,
+                "timeout_efectivo_segundos": effective_timeout,
+                "intervalo_envio_segundos": intervalo_envio_segundos,
                 "modo_mantenimiento": modo_mantenimiento,
                 "ultima_comunicacion_en": None,
                 "ultima_temperatura": None,
@@ -955,7 +974,7 @@ class ConnectivityWatchdogService:
             }
 
         elapsed = max(0, int((now - ultima_comm).total_seconds()))
-        is_stale = elapsed >= timeout_segundos
+        is_stale = elapsed >= effective_timeout
 
         if is_stale:
             if modo_mantenimiento:
@@ -974,7 +993,7 @@ class ConnectivityWatchdogService:
                         ultima_comm_utc=ultima_comm,
                         ultima_temp=ultima_temp,
                         elapsed_seconds=elapsed,
-                        timeout_segundos=timeout_segundos,
+                        timeout_segundos=effective_timeout,
                     )
                     self._dispatch_email(
                         recipients=recipient_emails,
@@ -987,7 +1006,7 @@ class ConnectivityWatchdogService:
                         "NODO SIN SENAL en %s: sin pulsos hace %ds (umbral=%ds) destinatarios=%d",
                         equipo["codigo_equipo"],
                         elapsed,
-                        timeout_segundos,
+                        effective_timeout,
                         len(recipient_emails),
                     )
             fresh = self.equipo_repo.find_by_id(equipo["_id"]) or equipo
@@ -1002,6 +1021,8 @@ class ConnectivityWatchdogService:
             "estado": estado,
             "online": not is_stale,
             "timeout_segundos": timeout_segundos,
+            "timeout_efectivo_segundos": effective_timeout,
+            "intervalo_envio_segundos": intervalo_envio_segundos,
             "modo_mantenimiento": modo_mantenimiento,
             "ultima_comunicacion_en": to_utc_iso(ultima_comm),
             "ultima_temperatura": ultima_temp,
@@ -1035,6 +1056,7 @@ class ConnectivityWatchdogService:
         *,
         actor_admin: dict[str, Any],
         timeout_segundos: int | None = None,
+        intervalo_envio_segundos: int | None = None,
         modo_mantenimiento: bool | None = None,
         codigo_equipo: str | None = None,
     ) -> dict[str, Any]:
@@ -1048,18 +1070,30 @@ class ConnectivityWatchdogService:
                     f"{MAX_OFFLINE_TIMEOUT_SECONDS} segundos."
                 )
 
+        if intervalo_envio_segundos is not None:
+            if (
+                intervalo_envio_segundos < MIN_TELEMETRY_INTERVAL_SECONDS
+                or intervalo_envio_segundos > MAX_TELEMETRY_INTERVAL_SECONDS
+            ):
+                raise DomainValidationError(
+                    f"La frecuencia de medición debe estar entre {MIN_TELEMETRY_INTERVAL_SECONDS} y "
+                    f"{MAX_TELEMETRY_INTERVAL_SECONDS} segundos."
+                )
+
         equipo = self.equipo_repo.get_required_by_code(codigo_equipo)
         self.equipo_repo.update_connectivity_settings(
             equipo["_id"],
             timeout_segundos=timeout_segundos,
+            intervalo_envio_segundos=intervalo_envio_segundos,
             modo_mantenimiento=modo_mantenimiento,
             admin_name=actor_admin["nombre"],
         )
         security_logger.info(
-            "ADMIN %s actualizó conectividad de %s (timeout=%s, mantenimiento=%s).",
+            "ADMIN %s actualizó conectividad de %s (timeout=%s, intervalo_envio=%s, mantenimiento=%s).",
             actor_admin["email"],
             equipo["codigo_equipo"],
             timeout_segundos,
+            intervalo_envio_segundos,
             modo_mantenimiento,
         )
         refreshed = self.equipo_repo.find_by_id(equipo["_id"]) or equipo
