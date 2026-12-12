@@ -303,6 +303,7 @@ class LiveMonitorController {
 
         this.btnResetChartView?.addEventListener("click", () => {
             this.currentWindow = "recent";
+            this.liveStripPoints = [];
             this.updateWindowButtons("recent");
             this.zoomPercent = 100;
             this.panPercent = 100;
@@ -344,6 +345,9 @@ class LiveMonitorController {
 
     setWindow(windowKey) {
         this.currentWindow = windowKey;
+        if (windowKey === "recent") {
+            this.liveStripPoints = [];
+        }
         this.panPercent = 100;
         this.zoomPercent = 100;
         if (this.zoomSlider) this.zoomSlider.value = "100";

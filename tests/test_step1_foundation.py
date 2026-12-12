@@ -48,6 +48,8 @@ class Step1FoundationTests(SimpleTestCase):
         data = response.json()
         self.assertEqual(data["service"], "SensIce API")
         self.assertEqual(data["status"], "ok")
+        self.assertNotIn("name", data["database"])
+        self.assertNotIn("collections_count", data["database"])
 
     def test_password_hashing_uses_argon2_and_verifies_correctly(self) -> None:
         encoded = hash_password("SensIce2026!")

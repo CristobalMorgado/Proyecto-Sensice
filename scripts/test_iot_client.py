@@ -56,10 +56,10 @@ def main() -> int:
         default="http://127.0.0.1:8000/api/v1/lecturas/",
         help="URL del endpoint de ingesta IoT.",
     )
-    parser.add_argument("--api-key", required=True, help="API Key real del equipo VET_COOLER_01.")
+    parser.add_argument("--api-key", required=True, help="API Key real del nodo IoT.")
     parser.add_argument(
         "--scenario",
-        choices=["auth-fail", "bad-json", "normal", "temp-alert", "power-cut"],
+        choices=["auth-fail", "bad-json", "normal", "temp-alert", "power-cut", "config"],
         default="normal",
         help="Escenario de prueba a ejecutar.",
     )
@@ -118,6 +118,20 @@ def main() -> int:
         )
         print_result("Corte 220V inmediato (esperado HTTP 201 CRITICO + correo)", code, body, ms)
         return 0 if code == 201 else 1
+
+    if args.scenario == "config":
+        cfg_url = args.url.rstrip("/") + "/config/"
+        req = urllib.request.Request(
+            cfg_url,
+            headers={"Accept": "application/json", "X-API-Key": args.api_key},
+            method="GET",
+        )
+        started = time.perf_counter()
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            ms = round((time.perf_counter() - started) * 1000, 1)
+            body = json.loads(resp.read().decode("utf-8"))
+            print_result("Configuración remota IoT (esperado HTTP 200)", resp.status, body, ms)
+            return 0 if resp.status == 200 else 1
 
     return 0
 

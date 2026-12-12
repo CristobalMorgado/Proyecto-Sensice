@@ -1,6 +1,6 @@
 """
 Autenticación criptográfica para nodos IoT (Arduino UNO R4 WiFi) mediante cabecera HTTP X-API-Key.
-Cumple OWASP A01, A02, A07, A09 y la Matriz RBAC de EVA 2 (el nodo IoT solo puede hacer POST de telemetría).
+Cumple OWASP A01, A02, A07 y A09: el nodo IoT solo puede enviar telemetría y consultar su frecuencia asignada.
 """
 
 from __future__ import annotations

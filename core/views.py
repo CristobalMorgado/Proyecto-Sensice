@@ -25,9 +25,7 @@ def health_api_view(request: Request) -> Response:
             "database": {
                 "configured": mongo_status["configured"],
                 "connected": mongo_status["connected"],
-                "name": mongo_status["database"],
                 "latency_ms": mongo_status["latency_ms"],
-                "collections_count": len(mongo_status["collections"]),
             },
         }
     )
