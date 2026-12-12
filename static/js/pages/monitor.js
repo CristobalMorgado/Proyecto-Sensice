@@ -401,7 +401,12 @@ class LiveMonitorController {
 
         const lastKnownTemp = Number(this.latestReading.temperatura);
         const lastKnownEvento = this.latestReading.evento || "NORMAL";
-        const timeoutMs = Number(this.currentConnectivity?.timeout_segundos || 60) * 1000;
+        const timeoutMs =
+            Number(
+                this.currentConnectivity?.timeout_efectivo_segundos ||
+                    this.currentConnectivity?.timeout_segundos ||
+                    60
+            ) * 1000;
 
         for (let offset = LIVE_STRIP_CAPACITY - 1; offset >= 0; offset--) {
             const slotMs = nowMs - offset * 1000;
