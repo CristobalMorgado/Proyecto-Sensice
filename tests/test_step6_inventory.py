@@ -200,3 +200,38 @@ class Step6InventoryTests(SimpleTestCase):
             self.assertEqual(res.status_code, 400, f"Debió rechazar payload: {payload}")
 
         self.assertEqual(self.insumo_repo.count(), 0)
+
+    def test_newly_added_items_appear_first_consecutively_and_header_filters_render(self) -> None:
+        """Verifica orden LIFO consecutivo (el último agregado sale primero) y botones de filtro en encabezados."""
+        client = Client()
+        self._login(client, "admin@sensice.local", "AdminSegura2026!")
+
+        page_html = client.get("/inventario/").content.decode("utf-8")
+        for col_key in ("nombre", "rango", "stock", "precio", "vencimiento"):
+            self.assertIn(f'data-inv-col-btn="{col_key}"', page_html)
+            self.assertIn(f'data-inv-popover="{col_key}"', page_html)
+
+        names_in_creation_order = ["Vacuna Primero", "Vacuna Segundo", "Vacuna Tercero"]
+        for idx, name in enumerate(names_in_creation_order, start=1):
+            res = client.post(
+                "/api/v1/insumos/",
+                data=json.dumps(
+                    {
+                        "nombre": name,
+                        "lote": f"LOTE-{idx}",
+                        "temp_min": 2.0,
+                        "temp_max": 8.0,
+                        "stock": idx * 5,
+                        "precio_unitario": 8000,
+                        "fecha_vencimiento": (date.today() + timedelta(days=30 * idx)).isoformat(),
+                    }
+                ),
+                content_type="application/json",
+            )
+            self.assertEqual(res.status_code, 201)
+
+        listed = client.get("/api/v1/insumos/").json()["insumos"]
+        self.assertEqual(
+            [item["nombre"] for item in listed],
+            ["Vacuna Tercero", "Vacuna Segundo", "Vacuna Primero"],
+        )

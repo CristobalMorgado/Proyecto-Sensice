@@ -48,8 +48,32 @@ export class ModalController {
 
     close() {
         if (!this.modal) return;
+        resetPasswordToggles(this.modal);
         this.modal.classList.add("is-hidden");
     }
+}
+
+function applyPasswordVisibility(button, input, showPlainText) {
+    input.type = showPlainText ? "text" : "password";
+    button.classList.toggle("is-visible", showPlainText);
+    button.setAttribute("aria-pressed", String(showPlainText));
+
+    const holdLabel =
+        button.getAttribute("data-label-show") || "Mantén presionado para ver la contraseña";
+    const activeLabel = button.getAttribute("data-label-hide") || "Mostrando contraseña";
+    const nextLabel = showPlainText ? activeLabel : holdLabel;
+    button.setAttribute("aria-label", nextLabel);
+    button.setAttribute("title", holdLabel);
+}
+
+export function resetPasswordToggles(root = document) {
+    if (!root || typeof root.querySelectorAll !== "function") return;
+    root.querySelectorAll("[data-toggle-password]").forEach((button) => {
+        const targetId = button.getAttribute("data-toggle-password");
+        const input = targetId ? document.getElementById(targetId) : null;
+        if (!input) return;
+        applyPasswordVisibility(button, input, false);
+    });
 }
 
 function initMobileDrawer() {
@@ -84,13 +108,97 @@ function initMobileDrawer() {
 }
 
 function initPasswordToggles() {
-    document.querySelectorAll("[data-toggle-password]").forEach((button) => {
-        button.addEventListener("click", () => {
-            const targetId = button.getAttribute("data-toggle-password");
-            const input = targetId ? document.getElementById(targetId) : null;
-            if (!input) return;
-            input.type = input.type === "password" ? "text" : "password";
-        });
+    resetPasswordToggles(document);
+
+    // Modo seguro "Mantener presionado para ver" (anti shoulder-surfing):
+    // la contraseña solo es visible mientras se mantiene presionado el botón del ojo.
+    let activeReveal = null;
+
+    const hideActiveReveal = () => {
+        if (!activeReveal) return;
+        const { button, input } = activeReveal;
+        activeReveal = null;
+        applyPasswordVisibility(button, input, false);
+    };
+
+    const startRevealForButton = (button) => {
+        const targetId = button.getAttribute("data-toggle-password");
+        const input = targetId ? document.getElementById(targetId) : null;
+        if (!input) return;
+        if (activeReveal && activeReveal.button !== button) {
+            hideActiveReveal();
+        }
+        activeReveal = { button, input };
+        applyPasswordVisibility(button, input, true);
+    };
+
+    document.addEventListener("pointerdown", (event) => {
+        if (event.pointerType === "mouse" && event.button !== 0) return;
+        const button =
+            event.target instanceof Element
+                ? event.target.closest("[data-toggle-password]")
+                : null;
+        if (!button) return;
+
+        event.preventDefault();
+        startRevealForButton(button);
+    });
+
+    document.addEventListener("pointerout", (event) => {
+        if (!activeReveal) return;
+        const { button } = activeReveal;
+        if (
+            event.target instanceof Element &&
+            button.contains(event.target) &&
+            (!event.relatedTarget || !button.contains(event.relatedTarget))
+        ) {
+            hideActiveReveal();
+        }
+    });
+
+    document.addEventListener("keydown", (event) => {
+        if (event.key !== " " && event.key !== "Enter") return;
+        const button =
+            event.target instanceof Element
+                ? event.target.closest("[data-toggle-password]")
+                : null;
+        if (!button) return;
+
+        event.preventDefault();
+        if (!event.repeat) {
+            startRevealForButton(button);
+        }
+    });
+
+    document.addEventListener("keyup", (event) => {
+        if (event.key === " " || event.key === "Enter" || event.key === "Escape") {
+            hideActiveReveal();
+        }
+    });
+
+    document.addEventListener("contextmenu", (event) => {
+        const button =
+            event.target instanceof Element
+                ? event.target.closest("[data-toggle-password]")
+                : null;
+        if (button) {
+            event.preventDefault();
+        }
+    });
+
+    document.addEventListener("focusout", (event) => {
+        if (activeReveal && event.target === activeReveal.button) {
+            hideActiveReveal();
+        }
+    });
+
+    window.addEventListener("pointerup", hideActiveReveal);
+    window.addEventListener("pointercancel", hideActiveReveal);
+    window.addEventListener("blur", hideActiveReveal);
+    document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState !== "visible") {
+            hideActiveReveal();
+        }
     });
 }
 
@@ -158,9 +266,64 @@ function initActiveTabKeepAlive() {
     });
 }
 
-document.addEventListener("DOMContentLoaded", () => {
+function initSingleSubmitForms() {
+    const forms = document.querySelectorAll("form[data-single-submit]");
+    if (!forms.length) return;
+
+    forms.forEach((form) => {
+        const submitBtn = form.querySelector("button[type='submit']");
+        if (submitBtn && !submitBtn.dataset.originalLabel) {
+            submitBtn.dataset.originalLabel = submitBtn.textContent.trim();
+        }
+
+        form.addEventListener("submit", (event) => {
+            if (form.dataset.submitting === "1") {
+                event.preventDefault();
+                return;
+            }
+            form.dataset.submitting = "1";
+            const busyLabel = form.getAttribute("data-single-submit") || "";
+            if (submitBtn) {
+                if (busyLabel) {
+                    submitBtn.textContent = busyLabel;
+                }
+                window.setTimeout(() => {
+                    submitBtn.disabled = true;
+                }, 0);
+            }
+        });
+    });
+
+    window.addEventListener("pageshow", () => {
+        forms.forEach((form) => {
+            delete form.dataset.submitting;
+            const submitBtn = form.querySelector("button[type='submit']");
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                if (submitBtn.dataset.originalLabel) {
+                    submitBtn.textContent = submitBtn.dataset.originalLabel;
+                }
+            }
+        });
+    });
+}
+
+function initGlobalUiOnce() {
+    // Guarda idempotente: evita listeners duplicados cuando ui.js se carga por <script> y por import ES6
+    if (document.documentElement.dataset.sensiceUiReady === "1") {
+        return;
+    }
+    document.documentElement.dataset.sensiceUiReady = "1";
+
     initMobileDrawer();
     initPasswordToggles();
+    initSingleSubmitForms();
     initColdStartSafeLogout();
     initActiveTabKeepAlive();
-});
+}
+
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initGlobalUiOnce, { once: true });
+} else {
+    initGlobalUiOnce();
+}

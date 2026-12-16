@@ -15,7 +15,7 @@ from apps.inventory.repositories import InsumoRepository
 from apps.monitoring.repositories import EquipoRepository
 from core.exceptions import DomainValidationError, ResourceNotFoundError
 from core.security.validators import validate_temperature_range
-from core.time_utils import CHILE_TZ
+from core.time_utils import CHILE_TZ, to_utc_iso
 
 security_logger = logging.getLogger("sensice.security")
 
@@ -74,6 +74,7 @@ def _serialize_insumo(
         "stock_bajo": stock <= LOW_STOCK_THRESHOLD,
         "compatible_equipo": compatible_equipo,
         "activo": bool(doc.get("activo", True)),
+        "creado_en": to_utc_iso(doc.get("creado_en")),
     }
 
 

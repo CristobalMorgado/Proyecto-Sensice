@@ -22,7 +22,7 @@
                 <span id="connectivityBadge" class="badge badge--ice">CONECTANDO...</span>
             </div>
 
-            <p id="equipmentLocation" class="card__subtitle">{{ SENSICE_CLINIC_NAME }}</p>
+            <p id="equipmentLocation" class="card__subtitle">{{ SENSICE_EQUIPMENT_LOCATION }}</p>
 
             <div class="monitor-meta-pills">
                 <span class="monitor-meta-pill">
@@ -183,7 +183,7 @@
                 >
                 <button type="button" id="btnZoomIn" class="btn btn--secondary btn--sm" aria-label="Acercar zoom">+</button>
             </div>
-            <span id="chartZoomLabel" class="badge badge--ice">100%</span>
+            <span id="chartZoomLabel" class="badge badge--ice">Vista 100%</span>
             <button type="button" id="btnResetChartView" class="btn btn--ghost btn--sm">Ir al presente</button>
         </div>
     </div>
@@ -225,5 +225,5 @@
 
 {% block page_js %}
 <script src="{% static 'vendor/chart.umd.min.js' %}?v=6"></script>
-<script type="module" src="{% static 'js/pages/monitor.js' %}?v=13"></script>
+<script type="module" src="{% static 'js/pages/monitor.js' %}?v=14"></script>
 {% endblock %}

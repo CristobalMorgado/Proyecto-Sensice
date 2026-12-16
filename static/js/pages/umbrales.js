@@ -201,15 +201,24 @@ class ThresholdsPageController {
             return;
         }
 
+        const minSafeTimeout = Math.min(3600, Math.max(30, intervalSec * 2 + 15));
+        const finalTimeout = Math.max(timeoutSec, minSafeTimeout);
+        const wasTimeoutAdjusted = finalTimeout !== timeoutSec;
+
         this.saveConnBtn.disabled = true;
         try {
             const res = await apiClient.put("monitor/connectivity/", {
                 intervalo_envio_segundos: intervalSec,
-                timeout_segundos: timeoutSec,
+                timeout_segundos: finalTimeout,
                 modo_mantenimiento: maintenance,
             });
             this.renderConnectivity(res.conectividad);
-            showToast(`Frecuencia actualizada (${intervalSec} s) y conectividad guardada.`, "success");
+            showToast(
+                wasTimeoutAdjusted
+                    ? `Frecuencia (${intervalSec} s) guardada. Tiempo sin señal ajustado al mínimo seguro (${finalTimeout} s).`
+                    : `Frecuencia actualizada (${intervalSec} s) y conectividad guardada.`,
+                "success"
+            );
         } catch (err) {
             showAlertBox(
                 this.connErrorBox,

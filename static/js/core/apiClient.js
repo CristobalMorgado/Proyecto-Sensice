@@ -3,6 +3,18 @@
  * Adjunta automáticamente credenciales del mismo origen y cabecera X-CSRFToken.
  */
 
+const SESSION_EXPIRED_DETAIL = "Debes iniciar sesión para acceder a este recurso.";
+
+export function isSessionExpiredResponse(status, detail = "") {
+    return status === 401 || (status === 403 && detail === SESSION_EXPIRED_DETAIL);
+}
+
+export function redirectToLoginWithNext() {
+    if (window.location.pathname.startsWith("/login")) return;
+    const nextPath = `${window.location.pathname}${window.location.search}`;
+    window.location.href = `/login/?next=${encodeURIComponent(nextPath)}`;
+}
+
 export class ApiError extends Error {
     constructor(message, status, payload = null) {
         super(message);
@@ -66,6 +78,9 @@ export class ApiClient {
                 typeof payload === "object" && payload && payload.detail
                     ? payload.detail
                     : "Error al comunicarse con el servidor.";
+            if (isSessionExpiredResponse(response.status, detail)) {
+                redirectToLoginWithNext();
+            }
             throw new ApiError(detail, response.status, payload);
         }
 

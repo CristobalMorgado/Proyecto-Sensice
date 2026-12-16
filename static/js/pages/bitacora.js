@@ -4,9 +4,263 @@
  * Renderiza estrictamente con createEl/textContent (0% innerHTML) y sin controles de edición/borrado.
  */
 
-import { apiClient, ApiError } from "../core/apiClient.js";
+import {
+    apiClient,
+    ApiError,
+    isSessionExpiredResponse,
+    redirectToLoginWithNext,
+} from "../core/apiClient.js";
 import { clearElement, createEl, hideAlertBox, showAlertBox } from "../core/dom.js";
 import { showToast } from "../core/ui.js";
+
+const HHMM_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
+
+class SensIceTimePicker {
+    constructor(rootEl, onCloseAllOthers) {
+        this.root = rootEl;
+        this.input = rootEl.querySelector("input");
+        this.trigger = rootEl.querySelector("[data-time-trigger]");
+        this.popover = rootEl.querySelector("[data-time-popover]");
+        this.onCloseAllOthers = onCloseAllOthers;
+
+        this.hourButtons = [];
+        this.minuteButtons = [];
+        this.hourList = null;
+        this.minuteList = null;
+        this.selectedHour = 0;
+        this.selectedMinute = 0;
+        this.isOpen = false;
+
+        if (!this.input || !this.popover) return;
+        this.buildPopover();
+        this.bindEvents();
+    }
+
+    buildPopover() {
+        clearElement(this.popover);
+
+        const hourCol = this.buildColumn("Hora", 24, (val) => this.selectHour(val), (delta) =>
+            this.stepHour(delta)
+        );
+        this.hourList = hourCol.listEl;
+        this.hourButtons = hourCol.buttons;
+
+        const minCol = this.buildColumn("Minuto", 60, (val) => this.selectMinute(val), (delta) =>
+            this.stepMinute(delta)
+        );
+        this.minuteList = minCol.listEl;
+        this.minuteButtons = minCol.buttons;
+
+        const clearBtn = createEl("button", {
+            className: "btn btn--ghost btn--sm",
+            text: "Limpiar",
+            attrs: { type: "button" },
+        });
+        clearBtn.addEventListener("click", () => {
+            this.clear();
+            this.close();
+        });
+
+        const doneBtn = createEl("button", {
+            className: "btn btn--primary btn--sm",
+            text: "Listo",
+            attrs: { type: "button" },
+        });
+        doneBtn.addEventListener("click", () => this.close());
+
+        this.popover.appendChild(
+            createEl("div", { className: "time-picker__columns" }, hourCol.colEl, minCol.colEl)
+        );
+        this.popover.appendChild(
+            createEl("div", { className: "time-picker__footer" }, clearBtn, doneBtn)
+        );
+    }
+
+    buildColumn(title, count, onSelectValue, onStep) {
+        const upBtn = createEl("button", {
+            className: "time-picker__step-btn",
+            text: "▲",
+            attrs: { type: "button", "aria-label": `Subir ${title.toLowerCase()}` },
+        });
+        upBtn.addEventListener("click", () => onStep(-1));
+
+        const downBtn = createEl("button", {
+            className: "time-picker__step-btn",
+            text: "▼",
+            attrs: { type: "button", "aria-label": `Bajar ${title.toLowerCase()}` },
+        });
+        downBtn.addEventListener("click", () => onStep(1));
+
+        const listEl = createEl("div", { className: "time-picker__list" });
+        const buttons = [];
+
+        for (let i = 0; i < count; i++) {
+            const label = String(i).padStart(2, "0");
+            const optBtn = createEl("button", {
+                className: "time-picker__option",
+                text: label,
+                attrs: { type: "button" },
+            });
+            optBtn.addEventListener("click", () => onSelectValue(i));
+            buttons.push(optBtn);
+            listEl.appendChild(optBtn);
+        }
+
+        const colEl = createEl(
+            "div",
+            { className: "time-picker__col" },
+            createEl("span", { className: "time-picker__col-title", text: title }),
+            upBtn,
+            listEl,
+            downBtn
+        );
+        return { colEl, listEl, buttons };
+    }
+
+    bindEvents() {
+        this.input.addEventListener("click", () => {
+            if (!this.isOpen) this.open();
+        });
+
+        this.trigger?.addEventListener("click", (event) => {
+            event.stopPropagation();
+            if (this.isOpen) {
+                this.close();
+            } else {
+                this.open();
+            }
+        });
+
+        this.input.addEventListener("input", (event) => {
+            const raw = this.input.value.replace(/[^\d:]/g, "");
+            const isDeleting =
+                event.inputType && event.inputType.startsWith("deleteContent");
+            let formatted = raw;
+            if (!raw.includes(":") && raw.length > 2) {
+                formatted = `${raw.slice(0, 2)}:${raw.slice(2, 4)}`;
+            } else if (!isDeleting && /^\d{2}$/.test(raw)) {
+                formatted = `${raw}:`;
+            }
+            formatted = formatted.slice(0, 5);
+            if (this.input.value !== formatted) {
+                this.input.value = formatted;
+            }
+            this.syncFromInput(false);
+        });
+    }
+
+    parseCurrentOrDefault() {
+        const val = (this.input.value || "").trim();
+        const match = val.match(HHMM_REGEX);
+        if (match) {
+            return {
+                hasValue: true,
+                hour: Number.parseInt(match[1], 10),
+                minute: Number.parseInt(match[2], 10),
+            };
+        }
+        const isEndField = this.input.id === "auditHoraHasta";
+        return {
+            hasValue: false,
+            hour: isEndField ? 23 : 0,
+            minute: isEndField ? 59 : 0,
+        };
+    }
+
+    syncFromInput(scrollIntoCenter = true) {
+        const parsed = this.parseCurrentOrDefault();
+        this.selectedHour = parsed.hour;
+        this.selectedMinute = parsed.minute;
+        this.highlightSelection(parsed.hasValue, scrollIntoCenter);
+    }
+
+    highlightSelection(hasActiveValue, scrollIntoCenter) {
+        this.hourButtons.forEach((btn, idx) => {
+            btn.classList.toggle(
+                "time-picker__option--selected",
+                hasActiveValue && idx === this.selectedHour
+            );
+        });
+        this.minuteButtons.forEach((btn, idx) => {
+            btn.classList.toggle(
+                "time-picker__option--selected",
+                hasActiveValue && idx === this.selectedMinute
+            );
+        });
+
+        if (scrollIntoCenter) {
+            this.scrollOptionToCenter(this.hourList, this.hourButtons[this.selectedHour]);
+            this.scrollOptionToCenter(this.minuteList, this.minuteButtons[this.selectedMinute]);
+        }
+    }
+
+    scrollOptionToCenter(listEl, optionEl) {
+        if (!listEl || !optionEl) return;
+        const targetTop =
+            optionEl.offsetTop - listEl.clientHeight / 2 + optionEl.clientHeight / 2;
+        listEl.scrollTop = Math.max(0, targetTop);
+    }
+
+    commitSelection() {
+        const hh = String(this.selectedHour).padStart(2, "0");
+        const mm = String(this.selectedMinute).padStart(2, "0");
+        this.input.value = `${hh}:${mm}`;
+        this.highlightSelection(true, true);
+    }
+
+    selectHour(hour) {
+        if (!HHMM_REGEX.test((this.input.value || "").trim())) {
+            const def = this.parseCurrentOrDefault();
+            this.selectedMinute = def.minute;
+        }
+        this.selectedHour = hour;
+        this.commitSelection();
+    }
+
+    selectMinute(minute) {
+        if (!HHMM_REGEX.test((this.input.value || "").trim())) {
+            const def = this.parseCurrentOrDefault();
+            this.selectedHour = def.hour;
+        }
+        this.selectedMinute = minute;
+        this.commitSelection();
+    }
+
+    stepHour(delta) {
+        const current = this.parseCurrentOrDefault();
+        this.selectedHour = (current.hour + delta + 24) % 24;
+        this.selectedMinute = current.minute;
+        this.commitSelection();
+    }
+
+    stepMinute(delta) {
+        const current = this.parseCurrentOrDefault();
+        this.selectedHour = current.hour;
+        this.selectedMinute = (current.minute + delta + 60) % 60;
+        this.commitSelection();
+    }
+
+    clear() {
+        this.input.value = "";
+        this.highlightSelection(false, false);
+    }
+
+    open() {
+        if (this.onCloseAllOthers) this.onCloseAllOthers(this);
+        this.popover.classList.remove("is-hidden");
+        this.trigger?.classList.add("time-picker__trigger--open");
+        this.trigger?.setAttribute("aria-expanded", "true");
+        this.isOpen = true;
+        window.requestAnimationFrame(() => this.syncFromInput(true));
+    }
+
+    close() {
+        this.popover.classList.add("is-hidden");
+        this.trigger?.classList.remove("time-picker__trigger--open");
+        this.trigger?.setAttribute("aria-expanded", "false");
+        this.isOpen = false;
+    }
+}
 
 class AuditLogPageController {
     constructor() {
@@ -32,6 +286,16 @@ class AuditLogPageController {
         this.tbody = document.getElementById("auditTableBody");
 
         this.lastCount = 0;
+        this.timePickers = [];
+        document.querySelectorAll("[data-time-picker]").forEach((el) => {
+            this.timePickers.push(
+                new SensIceTimePicker(el, (opened) => {
+                    this.timePickers.forEach((tp) => {
+                        if (tp !== opened) tp.close();
+                    });
+                })
+            );
+        });
 
         this.bindEvents();
         this.loadAuditLog();
@@ -53,9 +317,25 @@ class AuditLogPageController {
             this.inputHasta.value = "";
             this.inputHoraDesde.value = "";
             this.inputHoraHasta.value = "";
+            this.timePickers.forEach((tp) => {
+                tp.clear();
+                tp.close();
+            });
             this.selectEvento.value = "ALL";
             this.hideError();
             this.loadAuditLog();
+        });
+
+        document.addEventListener("click", (event) => {
+            const target = event.target instanceof Element ? event.target : null;
+            if (target && target.closest("[data-time-picker]")) return;
+            this.timePickers.forEach((tp) => tp.close());
+        });
+
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape") {
+                this.timePickers.forEach((tp) => tp.close());
+            }
         });
 
         this.btnExportCsv?.addEventListener("click", () => this.triggerExport("csv"));
@@ -76,6 +356,13 @@ class AuditLogPageController {
         const horaDesde = (this.inputHoraDesde?.value || "").trim();
         const horaHasta = (this.inputHoraHasta?.value || "").trim();
         const evento = (this.selectEvento?.value || "ALL").trim();
+
+        if (horaDesde && !HHMM_REGEX.test(horaDesde)) {
+            throw new Error("Hora 'Desde' inválida. Usa el formato 24h HH:MM (ej: 08:30).");
+        }
+        if (horaHasta && !HHMM_REGEX.test(horaHasta)) {
+            throw new Error("Hora 'Hasta' inválida. Usa el formato 24h HH:MM (ej: 18:00).");
+        }
 
         if (desde && hasta && desde > hasta) {
             throw new Error("La fecha 'Desde' no puede ser posterior a la fecha 'Hasta'.");
@@ -225,11 +512,19 @@ class AuditLogPageController {
 
             if (!response.ok) {
                 let errMessage = `Error al generar reporte ${format.toUpperCase()}.`;
+                let rawDetail = "";
                 try {
                     const errJson = await response.json();
-                    if (errJson.detail) errMessage = errJson.detail;
+                    if (errJson.detail) {
+                        rawDetail = errJson.detail;
+                        errMessage = errJson.detail;
+                    }
                 } catch {
                     // Mantener mensaje genérico seguro
+                }
+                if (isSessionExpiredResponse(response.status, rawDetail)) {
+                    redirectToLoginWithNext();
+                    return;
                 }
                 this.showError(errMessage);
                 return;

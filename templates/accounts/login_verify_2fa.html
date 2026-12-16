@@ -29,7 +29,7 @@
         El tiempo de 1 minuto finalizó. Solicita un nuevo código para ingresar.
     </div>
 
-    <form method="post" action="{% url 'login_verify_2fa' %}" id="formVerifyOtp" class="stack-md" autocomplete="off" novalidate>
+    <form method="post" action="{% url 'login_verify_2fa' %}" id="formVerifyOtp" class="stack-md" data-single-submit="Verificando..." autocomplete="off" novalidate>
         {% csrf_token %}
         <div class="form-group">
             <label class="form-label" for="otpCodeInput">Código de Verificación (6 dígitos)</label>
@@ -54,7 +54,7 @@
     </form>
 
     <div class="otp-actions-stack">
-        <form method="post" action="{% url 'login_resend_2fa' %}">
+        <form method="post" action="{% url 'login_resend_2fa' %}" data-single-submit="Enviando nuevo código...">
             {% csrf_token %}
             <button type="submit" id="btnResendOtp" class="btn btn--secondary btn--full">
                 Solicitar Nuevo Código (60 s)

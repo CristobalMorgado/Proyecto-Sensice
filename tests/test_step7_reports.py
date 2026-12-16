@@ -153,6 +153,8 @@ class Step7AuditLogAndReportsTests(SimpleTestCase):
         self.assertEqual(page.status_code, 200)
         self.assertContains(page, "Solo Lectura")
         self.assertContains(page, "Hora Desde")
+        self.assertContains(page, "data-time-picker")
+        self.assertContains(page, "data-time-popover")
         self.assertNotContains(page, "SEREMI")
         self.assertNotContains(page, "Pulso")
 
@@ -249,3 +251,40 @@ class Step7AuditLogAndReportsTests(SimpleTestCase):
         self.assertNotIn("09:30:00", alerts_text)
         for forbidden in ("Pulso", "SEREMI", "SHA-256", "Decreto", "Firma"):
             self.assertNotIn(forbidden, alerts_text)
+
+    def test_pdf_escapes_xml_special_chars_in_notes_and_names_without_500(self) -> None:
+        """Caracteres <, >, & o etiquetas en notas clínicas/nombres no rompen ReportLab con HTTP 500."""
+        t_extra = datetime(2026, 12, 8, 16, 0, 0, tzinfo=CHILE_TZ).astimezone(timezone.utc)
+        lec_id = self.lectura_repo.record_reading(
+            equipo_id=self.equipo_id,
+            temperatura=1.2,
+            estado_energia="NORMAL",
+            evento="CRITICO",
+            timestamp=t_extra,
+        )
+        inc_id = self.incidente_repo.create_incident(
+            equipo_id=self.equipo_id,
+            lectura_id=lec_id,
+            usuarios_notificados=[self.admin_id],
+            tipo_alerta="TEMP_CRITICA",
+            temperatura_registrada=1.2,
+            notificado_smtp=True,
+            intentos_smtp=1,
+            timestamp=t_extra,
+        )
+        self.incidente_repo.marcar_atendido(
+            inc_id,
+            usuario_id=self.op_id,
+            usuario_nombre="Dra. Soto & Cía <Turno>",
+            nota_atencion="Bajó < 2.0 °C & subió > 1.0 °C; revisado <img src='x'>",
+        )
+
+        client = Client()
+        self._login(client, "admin@sensice.local", "AdminSegura2026!")
+
+        pdf_res = client.get("/api/v1/bitacora/export/pdf/?evento=ALERTS")
+        self.assertEqual(pdf_res.status_code, 200)
+        self.assertTrue(pdf_res.content.startswith(b"%PDF-"))
+        extracted = _extract_pdf_text_bytes(pdf_res.content)
+        self.assertIn("Soto & C", extracted)
+        self.assertIn("< 2.0", extracted)

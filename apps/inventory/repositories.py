@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from bson import ObjectId
-from pymongo import ASCENDING
+from pymongo import DESCENDING
 
 from core.db.base_repository import BaseRepository
 
@@ -19,13 +19,13 @@ class InsumoRepository(BaseRepository):
     def list_active_by_equipment(self, equipo_id: ObjectId) -> list[dict[str, Any]]:
         return self.find_many(
             query={"equipo_id": equipo_id, "activo": True},
-            sort=[("fecha_vencimiento", ASCENDING), ("nombre", ASCENDING)],
+            sort=[("creado_en", DESCENDING), ("_id", DESCENDING)],
         )
 
     def list_all_by_equipment(self, equipo_id: ObjectId) -> list[dict[str, Any]]:
         return self.find_many(
             query={"equipo_id": equipo_id},
-            sort=[("activo", -1), ("fecha_vencimiento", ASCENDING), ("nombre", ASCENDING)],
+            sort=[("activo", DESCENDING), ("creado_en", DESCENDING), ("_id", DESCENDING)],
         )
 
     def create_insumo(

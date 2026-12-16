@@ -67,12 +67,58 @@
 
         <div class="form-group">
             <label class="form-label" for="auditHoraDesde">Hora Desde (Opcional)</label>
-            <input type="time" id="auditHoraDesde" class="form-input">
+            <div class="time-picker" data-time-picker>
+                <input
+                    type="text"
+                    id="auditHoraDesde"
+                    inputmode="numeric"
+                    maxlength="5"
+                    placeholder="HH:MM (ej: 08:30)"
+                    autocomplete="off"
+                    class="form-input time-picker__input"
+                >
+                <button
+                    type="button"
+                    class="time-picker__trigger"
+                    data-time-trigger
+                    aria-label="Seleccionar Hora Desde"
+                    aria-expanded="false"
+                >
+                    <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polyline points="12 6 12 12 16 14"></polyline>
+                    </svg>
+                </button>
+                <div class="time-picker__popover is-hidden" data-time-popover role="dialog" aria-label="Selector de Hora Desde"></div>
+            </div>
         </div>
 
         <div class="form-group">
             <label class="form-label" for="auditHoraHasta">Hora Hasta (Opcional)</label>
-            <input type="time" id="auditHoraHasta" class="form-input">
+            <div class="time-picker" data-time-picker>
+                <input
+                    type="text"
+                    id="auditHoraHasta"
+                    inputmode="numeric"
+                    maxlength="5"
+                    placeholder="HH:MM (ej: 18:00)"
+                    autocomplete="off"
+                    class="form-input time-picker__input"
+                >
+                <button
+                    type="button"
+                    class="time-picker__trigger"
+                    data-time-trigger
+                    aria-label="Seleccionar Hora Hasta"
+                    aria-expanded="false"
+                >
+                    <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <polyline points="12 6 12 12 16 14"></polyline>
+                    </svg>
+                </button>
+                <div class="time-picker__popover is-hidden" data-time-popover role="dialog" aria-label="Selector de Hora Hasta"></div>
+            </div>
         </div>
 
         <div class="form-group">
@@ -120,5 +166,5 @@
 {% endblock %}
 
 {% block page_js %}
-<script type="module" src="{% static 'js/pages/bitacora.js' %}?v=7"></script>
+<script type="module" src="{% static 'js/pages/bitacora.js' %}?v=9"></script>
 {% endblock %}

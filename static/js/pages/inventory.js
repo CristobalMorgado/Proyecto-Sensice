@@ -1,6 +1,8 @@
 /**
  * Módulo frontend de Inventario de Medicamentos y Vacunas.
- * Renderiza 100% con createEl/textContent (0% innerHTML — OWASP A03).
+ * - Orden por defecto LIFO (último producto registrado aparece primero consecutivamente).
+ * - Filtros y ordenamiento interactivos en los encabezados de las 5 columnas con indicador de color activo.
+ * - Renderiza 100% con createEl/textContent (0% innerHTML — OWASP A03).
  */
 
 import { apiClient, ApiError } from "../core/apiClient.js";
@@ -13,6 +15,97 @@ function formatIsoDateCL(isoDate) {
     return `${d}-${m}-${y}`;
 }
 
+const SORT_TO_COLUMN = {
+    nombre_asc: "nombre",
+    nombre_desc: "nombre",
+    rango_asc: "rango",
+    rango_desc: "rango",
+    stock_desc: "stock",
+    stock_asc: "stock",
+    precio_desc: "precio",
+    precio_asc: "precio",
+    total_desc: "precio",
+    total_asc: "precio",
+    venc_asc: "vencimiento",
+    venc_desc: "vencimiento",
+};
+
+const COLUMN_FILTER_CONFIG = {
+    nombre: {
+        title: "Medicamento / Vacuna",
+        sorts: [
+            { value: "recent", label: "Más recientes primero" },
+            { value: "nombre_asc", label: "Nombre: A → Z" },
+            { value: "nombre_desc", label: "Nombre: Z → A" },
+        ],
+        filters: [
+            { value: "all", label: "Todos los productos" },
+            { value: "az_am", label: "Inicial A – M" },
+            { value: "az_nz", label: "Inicial N – Z" },
+            { value: "con_lote", label: "Con lote registrado" },
+            { value: "sin_lote", label: "Sin lote" },
+        ],
+    },
+    rango: {
+        title: "Rango Térmico",
+        sorts: [
+            { value: "recent", label: "Más recientes primero" },
+            { value: "rango_asc", label: "Temp. mín: Menor a Mayor" },
+            { value: "rango_desc", label: "Temp. máx: Mayor a Menor" },
+        ],
+        filters: [
+            { value: "all", label: "Todos los rangos" },
+            { value: "estandar_2_8", label: "Estándar (2.0 °C a 8.0 °C)" },
+            { value: "compatible", label: "Compatible con refrigerador" },
+            { value: "estricto", label: "Rango más estricto que equipo" },
+        ],
+    },
+    stock: {
+        title: "Stock",
+        sorts: [
+            { value: "recent", label: "Más recientes primero" },
+            { value: "stock_desc", label: "Stock: Mayor a Menor" },
+            { value: "stock_asc", label: "Stock: Menor a Mayor" },
+        ],
+        filters: [
+            { value: "all", label: "Todo el stock" },
+            { value: "normal", label: "Stock normal (> 5 unid.)" },
+            { value: "bajo", label: "Stock bajo (≤ 5 unid.)" },
+            { value: "agotado", label: "Sin stock (0 unid.)" },
+        ],
+    },
+    precio: {
+        title: "Precio Unit. / Total",
+        sorts: [
+            { value: "recent", label: "Más recientes primero" },
+            { value: "precio_desc", label: "Precio unit.: Mayor a Menor" },
+            { value: "precio_asc", label: "Precio unit.: Menor a Mayor" },
+            { value: "total_desc", label: "Valor total: Mayor a Menor" },
+            { value: "total_asc", label: "Valor total: Menor a Mayor" },
+        ],
+        filters: [
+            { value: "all", label: "Todos los precios" },
+            { value: "hasta_10k", label: "Hasta $10.000" },
+            { value: "entre_10k_25k", label: "$10.001 a $25.000" },
+            { value: "mas_25k", label: "Más de $25.000" },
+        ],
+    },
+    vencimiento: {
+        title: "Vencimiento",
+        sorts: [
+            { value: "recent", label: "Más recientes primero" },
+            { value: "venc_asc", label: "Próximos a vencer primero" },
+            { value: "venc_desc", label: "Vencimiento más lejano" },
+        ],
+        filters: [
+            { value: "all", label: "Todos los estados" },
+            { value: "vigente", label: "Vigentes (> 30 días)" },
+            { value: "por_vencer", label: "Por vencer (≤ 30 días)" },
+            { value: "vencido", label: "Vencidos" },
+        ],
+    },
+};
+
 class InventoryPageController {
     constructor() {
         if (!document.getElementById("inventoryListSection")) return;
@@ -20,6 +113,15 @@ class InventoryPageController {
         this.items = [];
         this.includeInactive = false;
         this.searchQuery = "";
+        this.sortKey = "recent";
+        this.colFilters = {
+            nombre: "all",
+            rango: "all",
+            stock: "all",
+            precio: "all",
+            vencimiento: "all",
+        };
+        this.openPopoverCol = null;
 
         this.formCard = document.getElementById("inventoryFormCard");
         this.formTitle = document.getElementById("invFormTitle");
@@ -36,11 +138,24 @@ class InventoryPageController {
         this.kpiAlerts = document.getElementById("kpiInvAlerts");
 
         this.searchInput = document.getElementById("invSearchInput");
+        this.btnClearFilters = document.getElementById("btnInvClearFilters");
         this.btnFilterActive = document.getElementById("btnInvFilterActive");
         this.btnFilterAll = document.getElementById("btnInvFilterAll");
         this.tbody = document.getElementById("inventoryTableBody");
 
+        this.colButtons = new Map();
+        this.colPopovers = new Map();
+        document.querySelectorAll("[data-inv-col-btn]").forEach((btn) => {
+            const col = btn.getAttribute("data-inv-col-btn");
+            if (col) this.colButtons.set(col, btn);
+        });
+        document.querySelectorAll("[data-inv-popover]").forEach((pop) => {
+            const col = pop.getAttribute("data-inv-popover");
+            if (col) this.colPopovers.set(col, pop);
+        });
+
         this.bindEvents();
+        this.refreshAllColumnFilterUIs();
         this.loadInventory();
     }
 
@@ -53,8 +168,305 @@ class InventoryPageController {
             this.renderTable();
         });
 
+        this.btnClearFilters?.addEventListener("click", () => this.clearAllColumnFilters());
         this.btnFilterActive?.addEventListener("click", () => this.setIncludeInactive(false));
         this.btnFilterAll?.addEventListener("click", () => this.setIncludeInactive(true));
+
+        for (const [col, btn] of this.colButtons.entries()) {
+            btn.addEventListener("click", (event) => {
+                event.stopPropagation();
+                if (this.openPopoverCol === col) {
+                    this.closeAllPopovers();
+                } else {
+                    this.openColumnPopover(col);
+                }
+            });
+        }
+
+        document.addEventListener("click", (event) => {
+            if (!this.openPopoverCol) return;
+            const target = event.target instanceof Element ? event.target : null;
+            if (target && (target.closest("[data-inv-popover]") || target.closest("[data-inv-col-btn]"))) {
+                return;
+            }
+            this.closeAllPopovers();
+        });
+
+        document.addEventListener("keydown", (event) => {
+            if (event.key === "Escape" && this.openPopoverCol) {
+                this.closeAllPopovers();
+            }
+        });
+    }
+
+    isColumnActive(col) {
+        return this.colFilters[col] !== "all" || SORT_TO_COLUMN[this.sortKey] === col;
+    }
+
+    hasAnyColumnFilterOrSort() {
+        return (
+            this.sortKey !== "recent" ||
+            Object.values(this.colFilters).some((val) => val !== "all")
+        );
+    }
+
+    openColumnPopover(col) {
+        this.closeAllPopovers();
+        const popover = this.colPopovers.get(col);
+        const btn = this.colButtons.get(col);
+        if (!popover || !btn) return;
+
+        this.renderPopoverContent(col, popover);
+        popover.classList.remove("is-hidden");
+        btn.classList.add("th-filter-btn--open");
+        btn.setAttribute("aria-expanded", "true");
+        this.openPopoverCol = col;
+    }
+
+    closeAllPopovers() {
+        for (const [col, pop] of this.colPopovers.entries()) {
+            pop.classList.add("is-hidden");
+            const btn = this.colButtons.get(col);
+            if (btn) {
+                btn.classList.remove("th-filter-btn--open");
+                btn.setAttribute("aria-expanded", "false");
+            }
+        }
+        this.openPopoverCol = null;
+    }
+
+    renderPopoverContent(col, popover) {
+        clearElement(popover);
+        const cfg = COLUMN_FILTER_CONFIG[col];
+        if (!cfg) return;
+
+        const sortGroup = createEl(
+            "div",
+            { className: "th-popover-section" },
+            createEl("span", { className: "th-popover-heading", text: "Ordenar" })
+        );
+
+        for (const opt of cfg.sorts) {
+            const isSelected =
+                opt.value === "recent"
+                    ? SORT_TO_COLUMN[this.sortKey] !== col
+                    : this.sortKey === opt.value;
+            const optBtn = createEl(
+                "button",
+                {
+                    className: isSelected
+                        ? "th-popover-option th-popover-option--selected"
+                        : "th-popover-option",
+                    attrs: { type: "button" },
+                },
+                createEl("span", { text: opt.label }),
+                createEl("span", { className: "th-popover-check", text: isSelected ? "✓" : "" })
+            );
+            optBtn.addEventListener("click", () => {
+                this.sortKey = opt.value;
+                this.refreshAllColumnFilterUIs();
+                this.renderTable();
+                this.closeAllPopovers();
+            });
+            sortGroup.appendChild(optBtn);
+        }
+
+        const filterGroup = createEl(
+            "div",
+            { className: "th-popover-section" },
+            createEl("span", { className: "th-popover-heading", text: "Filtrar" })
+        );
+
+        for (const opt of cfg.filters) {
+            const isSelected = this.colFilters[col] === opt.value;
+            const optBtn = createEl(
+                "button",
+                {
+                    className: isSelected
+                        ? "th-popover-option th-popover-option--selected"
+                        : "th-popover-option",
+                    attrs: { type: "button" },
+                },
+                createEl("span", { text: opt.label }),
+                createEl("span", { className: "th-popover-check", text: isSelected ? "✓" : "" })
+            );
+            optBtn.addEventListener("click", () => {
+                this.colFilters[col] = opt.value;
+                this.refreshAllColumnFilterUIs();
+                this.renderTable();
+                this.closeAllPopovers();
+            });
+            filterGroup.appendChild(optBtn);
+        }
+
+        popover.appendChild(sortGroup);
+        popover.appendChild(filterGroup);
+
+        if (this.isColumnActive(col)) {
+            const resetColBtn = createEl("button", {
+                className: "btn btn--ghost btn--sm btn--full th-popover-reset",
+                text: "Quitar filtro de esta columna",
+                attrs: { type: "button" },
+            });
+            resetColBtn.addEventListener("click", () => {
+                this.colFilters[col] = "all";
+                if (SORT_TO_COLUMN[this.sortKey] === col) {
+                    this.sortKey = "recent";
+                }
+                this.refreshAllColumnFilterUIs();
+                this.renderTable();
+                this.closeAllPopovers();
+            });
+            popover.appendChild(resetColBtn);
+        }
+    }
+
+    refreshAllColumnFilterUIs() {
+        for (const [col, btn] of this.colButtons.entries()) {
+            const active = this.isColumnActive(col);
+            btn.classList.toggle("th-filter-btn--active", active);
+        }
+        if (this.btnClearFilters) {
+            this.btnClearFilters.classList.toggle("is-hidden", !this.hasAnyColumnFilterOrSort());
+        }
+    }
+
+    clearAllColumnFilters() {
+        this.sortKey = "recent";
+        for (const key of Object.keys(this.colFilters)) {
+            this.colFilters[key] = "all";
+        }
+        this.closeAllPopovers();
+        this.refreshAllColumnFilterUIs();
+        this.renderTable();
+    }
+
+    matchesColumnFilters(item) {
+        const nameNorm = (item.nombre || "").trim();
+        const firstChar = nameNorm
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .charAt(0)
+            .toUpperCase();
+        const hasLote = Boolean((item.lote || "").trim());
+
+        switch (this.colFilters.nombre) {
+            case "az_am":
+                if (!firstChar || firstChar < "A" || firstChar > "M") return false;
+                break;
+            case "az_nz":
+                if (!firstChar || firstChar < "N" || firstChar > "Z") return false;
+                break;
+            case "con_lote":
+                if (!hasLote) return false;
+                break;
+            case "sin_lote":
+                if (hasLote) return false;
+                break;
+            default:
+                break;
+        }
+
+        switch (this.colFilters.rango) {
+            case "estandar_2_8":
+                if (Math.abs(item.temp_min - 2.0) > 0.01 || Math.abs(item.temp_max - 8.0) > 0.01) {
+                    return false;
+                }
+                break;
+            case "compatible":
+                if (!item.compatible_equipo) return false;
+                break;
+            case "estricto":
+                if (item.compatible_equipo) return false;
+                break;
+            default:
+                break;
+        }
+
+        switch (this.colFilters.stock) {
+            case "normal":
+                if (item.stock <= 5) return false;
+                break;
+            case "bajo":
+                if (item.stock <= 0 || item.stock > 5) return false;
+                break;
+            case "agotado":
+                if (item.stock !== 0) return false;
+                break;
+            default:
+                break;
+        }
+
+        switch (this.colFilters.precio) {
+            case "hasta_10k":
+                if (item.precio_unitario > 10000) return false;
+                break;
+            case "entre_10k_25k":
+                if (item.precio_unitario <= 10000 || item.precio_unitario > 25000) return false;
+                break;
+            case "mas_25k":
+                if (item.precio_unitario <= 25000) return false;
+                break;
+            default:
+                break;
+        }
+
+        switch (this.colFilters.vencimiento) {
+            case "vigente":
+                if (item.estado_vencimiento !== "VIGENTE") return false;
+                break;
+            case "por_vencer":
+                if (item.estado_vencimiento !== "POR_VENCER") return false;
+                break;
+            case "vencido":
+                if (item.estado_vencimiento !== "VENCIDO") return false;
+                break;
+            default:
+                break;
+        }
+
+        return true;
+    }
+
+    applySorting(list) {
+        if (this.sortKey === "recent") {
+            // Mantiene el orden LIFO entregado por el backend (último agregado aparece primero)
+            return list;
+        }
+
+        const collator = new Intl.Collator("es-CL", { sensitivity: "base", numeric: true });
+        const copy = [...list];
+        copy.sort((a, b) => {
+            switch (this.sortKey) {
+                case "nombre_asc":
+                    return collator.compare(a.nombre || "", b.nombre || "");
+                case "nombre_desc":
+                    return collator.compare(b.nombre || "", a.nombre || "");
+                case "rango_asc":
+                    return a.temp_min - b.temp_min || a.temp_max - b.temp_max;
+                case "rango_desc":
+                    return b.temp_max - a.temp_max || b.temp_min - a.temp_min;
+                case "stock_desc":
+                    return b.stock - a.stock;
+                case "stock_asc":
+                    return a.stock - b.stock;
+                case "precio_desc":
+                    return b.precio_unitario - a.precio_unitario;
+                case "precio_asc":
+                    return a.precio_unitario - b.precio_unitario;
+                case "total_desc":
+                    return b.valor_total - a.valor_total;
+                case "total_asc":
+                    return a.valor_total - b.valor_total;
+                case "venc_asc":
+                    return String(a.fecha_vencimiento).localeCompare(String(b.fecha_vencimiento));
+                case "venc_desc":
+                    return String(b.fecha_vencimiento).localeCompare(String(a.fecha_vencimiento));
+                default:
+                    return 0;
+            }
+        });
+        return copy;
     }
 
     setIncludeInactive(includeAll) {
@@ -119,11 +531,15 @@ class InventoryPageController {
 
     renderTable() {
         clearElement(this.tbody);
-        const filtered = this.items.filter((item) => {
-            if (!this.searchQuery) return true;
-            const hay = `${item.nombre} ${item.lote || ""}`.toLowerCase();
-            return hay.includes(this.searchQuery);
-        });
+        const filtered = this.applySorting(
+            this.items.filter((item) => {
+                if (this.searchQuery) {
+                    const hay = `${item.nombre} ${item.lote || ""}`.toLowerCase();
+                    if (!hay.includes(this.searchQuery)) return false;
+                }
+                return this.matchesColumnFilters(item);
+            })
+        );
 
         if (filtered.length === 0) {
             this.tbody.appendChild(
@@ -133,9 +549,10 @@ class InventoryPageController {
                     createEl("td", {
                         className: "table-empty",
                         attrs: { colspan: "6" },
-                        text: this.searchQuery
-                            ? "No se encontraron productos que coincidan con tu búsqueda."
-                            : "No hay insumos registrados en esta vista.",
+                        text:
+                            this.searchQuery || this.hasAnyColumnFilterOrSort()
+                                ? "No se encontraron productos que coincidan con los filtros aplicados."
+                                : "No hay insumos registrados en esta vista.",
                     })
                 )
             );
@@ -222,7 +639,7 @@ class InventoryPageController {
                 createEl("td", { className: "cell-center", attrs: { "data-label": "Stock" } }, stockBadge),
                 createEl("td", { className: "cell-right", attrs: { "data-label": "Precio / Total" } }, priceCell),
                 createEl("td", { className: "cell-center", attrs: { "data-label": "Vencimiento" } }, expiryCell),
-                createEl("td", { className: "cell-right", attrs: { "data-label": "Acciones" } }, actionsGroup)
+                createEl("td", { className: "td-actions-col", attrs: { "data-label": "Acciones" } }, actionsGroup)
             );
             this.tbody.appendChild(tr);
         }
@@ -299,6 +716,10 @@ class InventoryPageController {
                 showToast("Medicamento actualizado correctamente.", "success");
             } else {
                 await apiClient.post("insumos/", payload);
+                if (this.sortKey !== "recent") {
+                    this.sortKey = "recent";
+                    this.refreshAllColumnFilterUIs();
+                }
                 showToast("Medicamento registrado en inventario.", "success");
             }
             this.resetForm();

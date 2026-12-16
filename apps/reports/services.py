@@ -14,6 +14,7 @@ import logging
 from datetime import date, datetime, time as dt_time, timezone
 from pathlib import Path
 from typing import Any
+from xml.sax.saxutils import escape as xml_escape
 
 from django.conf import settings
 from reportlab.lib import colors
@@ -39,6 +40,11 @@ EVENT_FILTER_LABELS = {
     "ALERTS": "Solo alertas y preventivos",
     "NORMAL": "Solo lecturas normales",
 }
+
+
+def _pdf_escape(value: Any) -> str:
+    """Escapa caracteres especiales XML (&, <, >) para evitar errores/inyección en Paragraph de ReportLab."""
+    return xml_escape("" if value is None else str(value))
 
 
 def _parse_hhmm(value: str | None, field_label: str) -> dt_time | None:
@@ -516,7 +522,7 @@ class AuditReportService:
         header_text = [
             Paragraph("SensIce — Reporte de Registro Térmico", title_style),
             Paragraph(
-                f"Monitoreo de Cadena de Frío · Equipo: <b>{equipo['nombre']}</b>",
+                f"Monitoreo de Cadena de Frío · Equipo: <b>{_pdf_escape(equipo['nombre'])}</b>",
                 subtitle_style,
             ),
         ]
@@ -543,15 +549,18 @@ class AuditReportService:
         # Metadatos y Resumen del Filtro Aplicado
         meta_rows = [
             [
-                Paragraph(f"<b>Filtro de eventos:</b> {filtros['event_filter_label']}", cell_style),
-                Paragraph(f"<b>Generado por:</b> {actor_user['nombre']} ({actor_user['rol']})", cell_style),
+                Paragraph(f"<b>Filtro de eventos:</b> {_pdf_escape(filtros['event_filter_label'])}", cell_style),
+                Paragraph(
+                    f"<b>Generado por:</b> {_pdf_escape(actor_user['nombre'])} ({_pdf_escape(actor_user['rol'])})",
+                    cell_style,
+                ),
             ],
             [
-                Paragraph(f"<b>Rango de fechas:</b> {rango_fecha}", cell_style),
-                Paragraph(f"<b>Fecha emisión (Chile):</b> {emision_cl}", cell_style),
+                Paragraph(f"<b>Rango de fechas:</b> {_pdf_escape(rango_fecha)}", cell_style),
+                Paragraph(f"<b>Fecha emisión (Chile):</b> {_pdf_escape(emision_cl)}", cell_style),
             ],
             [
-                Paragraph(f"<b>Franja horaria:</b> {rango_hora}", cell_style),
+                Paragraph(f"<b>Franja horaria:</b> {_pdf_escape(rango_hora)}", cell_style),
                 Paragraph(
                     f"<b>Umbral configurado:</b> {equipo['temp_min']:.1f} °C a {equipo['temp_max']:.1f} °C",
                     cell_style,
@@ -613,11 +622,11 @@ class AuditReportService:
                     atencion_txt += f" — {inc['nota_atencion']}"
                 inc_rows.append(
                     [
-                        Paragraph(inc["fecha_hora_cl"], cell_style),
-                        Paragraph(tipo_txt, cell_style),
+                        Paragraph(_pdf_escape(inc["fecha_hora_cl"]), cell_style),
+                        Paragraph(_pdf_escape(tipo_txt), cell_style),
                         Paragraph(f"{inc['temperatura_registrada']:.1f} °C", cell_style),
                         Paragraph("Enviado" if inc["notificado_smtp"] else "No", cell_style),
-                        Paragraph(atencion_txt, cell_style),
+                        Paragraph(_pdf_escape(atencion_txt), cell_style),
                     ]
                 )
             inc_table = Table(
@@ -642,7 +651,7 @@ class AuditReportService:
         sec_num = "2." if show_incidents else "1."
         story.append(
             Paragraph(
-                f"{sec_num} Detalle de Mediciones ({filtros['event_filter_label']})",
+                f"{sec_num} Detalle de Mediciones ({_pdf_escape(filtros['event_filter_label'])})",
                 section_style,
             )
         )
@@ -669,12 +678,12 @@ class AuditReportService:
         for idx, row in enumerate(data["registros"], start=1):
             log_rows.append(
                 [
-                    Paragraph(row["fecha_cl"], cell_style),
-                    Paragraph(row["hora_cl"], cell_style),
-                    Paragraph(row["nombre_equipo"], cell_style),
+                    Paragraph(_pdf_escape(row["fecha_cl"]), cell_style),
+                    Paragraph(_pdf_escape(row["hora_cl"]), cell_style),
+                    Paragraph(_pdf_escape(row["nombre_equipo"]), cell_style),
                     Paragraph(f"{row['temperatura']:.1f} °C", cell_style),
-                    Paragraph(row["suministro_label"], cell_style),
-                    Paragraph(row["descripcion_evento"], cell_style),
+                    Paragraph(_pdf_escape(row["suministro_label"]), cell_style),
+                    Paragraph(_pdf_escape(row["descripcion_evento"]), cell_style),
                 ]
             )
             if row["evento"] == "CRITICO":

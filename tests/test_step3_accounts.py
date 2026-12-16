@@ -396,3 +396,31 @@ class Step3AccountsAndRbacTests(SimpleTestCase):
         ok_res = client.post("/login/verificar-codigo/", {"otp_code": newest_code})
         self.assertEqual(ok_res.status_code, 302)
         self.assertEqual(ok_res["Location"], "/dashboard/")
+
+    def test_password_toggle_controls_present_with_dual_icons_across_all_password_forms(
+        self,
+    ) -> None:
+        """Verifica que Login, Operadores (alta + modal) y Recuperar Clave incluyan el control accesible de ojo."""
+        anon = Client()
+        login_html = anon.get("/login/").content.decode("utf-8")
+        self.assertIn('data-toggle-password="loginPassword"', login_html)
+        self.assertIn("password-toggle__icon--show", login_html)
+        self.assertIn("password-toggle__icon--hide", login_html)
+        self.assertNotIn("onclick=", login_html.lower())
+
+        token = PasswordResetService(user_repo=self.user_repo).generate_token(
+            self.user_repo.find_by_id(self.operador_id)
+        )
+        reset_html = anon.get(f"/recuperar-clave/{token}/").content.decode("utf-8")
+        self.assertIn('data-toggle-password="newPassword"', reset_html)
+        self.assertIn('data-toggle-password="confirmPassword"', reset_html)
+        self.assertEqual(reset_html.count("password-toggle__icon--hide"), 2)
+
+        admin = Client()
+        self._login(admin, "admin@sensice.local", "AdminSegura2026!")
+        op_html = admin.get("/operadores/").content.decode("utf-8")
+        self.assertIn('data-toggle-password="opPassword"', op_html)
+        self.assertIn('data-toggle-password="editOpPassword"', op_html)
+        self.assertEqual(op_html.count("password-toggle__icon--show"), 2)
+        self.assertEqual(op_html.count("password-toggle__icon--hide"), 2)
+        self.assertNotIn("onclick=", op_html.lower())

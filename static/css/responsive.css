@@ -42,15 +42,18 @@
     }
 
     /* En tablet y escritorio las tablas recuperan formato tabular limpio */
-    .data-table thead {
+    .data-table thead,
+    .data-table--filterable thead {
         display: table-header-group;
+        margin-bottom: 0;
     }
 
     .data-table tbody {
         display: table-row-group;
     }
 
-    .data-table tr {
+    .data-table tr,
+    .data-table--filterable thead tr {
         display: table-row;
         background-color: transparent;
         border: none;
@@ -63,7 +66,9 @@
         background-color: rgba(23, 39, 64, 0.45);
     }
 
-    .data-table th {
+    .data-table th,
+    .data-table--filterable thead th {
+        display: table-cell;
         padding: 0.75rem 0.85rem;
         text-align: left;
         font-size: 0.75rem;
@@ -72,6 +77,30 @@
         letter-spacing: 0.04em;
         color: var(--text-secondary);
         border-bottom: 1px solid var(--border-strong);
+        vertical-align: middle;
+    }
+
+    .data-table--filterable thead .th-actions-only {
+        display: table-cell;
+        padding: 0.75rem 0.85rem 0.75rem 1.4rem;
+        text-align: center;
+        vertical-align: middle;
+        white-space: nowrap;
+    }
+
+    .data-table .td-actions-col {
+        text-align: center;
+        padding-left: 1.4rem;
+    }
+
+    .data-table .td-actions-col .btn-group {
+        justify-content: center;
+        flex-wrap: nowrap;
+    }
+
+    .th-filter-cell--end .th-filter-popover {
+        left: auto;
+        right: 0;
     }
 
     .data-table td {

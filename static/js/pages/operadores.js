@@ -5,7 +5,7 @@
 
 import { apiClient, ApiError } from "../core/apiClient.js";
 import { clearElement, createEl, hideAlertBox, showAlertBox } from "../core/dom.js";
-import { ModalController, showToast } from "../core/ui.js";
+import { ModalController, resetPasswordToggles, showToast } from "../core/ui.js";
 
 class OperatorsPageController {
     constructor() {
@@ -178,6 +178,7 @@ class OperatorsPageController {
         try {
             await apiClient.post("operadores/", { nombre, email, password });
             this.createForm.reset();
+            resetPasswordToggles(this.createForm);
             showToast("Operador creado correctamente.", "success");
             await this.loadOperators();
         } catch (err) {
@@ -196,6 +197,7 @@ class OperatorsPageController {
         document.getElementById("editOpNombre").value = op.nombre;
         document.getElementById("editOpEmail").value = op.email;
         document.getElementById("editOpPassword").value = "";
+        resetPasswordToggles(this.editForm);
         this.editModal.open();
     }
 

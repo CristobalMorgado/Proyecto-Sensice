@@ -93,8 +93,11 @@
 <!-- LISTADO RESPONSIVO DE INSUMOS (TARJETAS EN CELULAR, TABLA EN ESCRITORIO) -->
 <section class="card" id="inventoryListSection">
     <div class="card__header">
-        <div>
-            <h2 class="card__title">Productos Refrigerados</h2>
+        <div class="inv-header-info">
+            <div class="inv-title-row">
+                <h2 class="card__title">Productos Refrigerados</h2>
+                <button type="button" id="btnInvClearFilters" class="btn btn--secondary btn--sm th-clear-all-btn is-hidden">Limpiar filtros</button>
+            </div>
             <p class="card__subtitle">La baja lógica retira el producto de circulación sin destruir su respaldo histórico sanitario.</p>
         </div>
 
@@ -105,15 +108,55 @@
         </div>
     </div>
 
-    <table class="data-table">
+    <table class="data-table data-table--filterable">
         <thead>
             <tr>
-                <th>Medicamento / Vacuna</th>
-                <th class="cell-center">Rango Térmico</th>
-                <th class="cell-center">Stock</th>
-                <th class="cell-right">Precio Unit. / Total</th>
-                <th class="cell-center">Vencimiento</th>
-                <th class="cell-right">Acciones</th>
+                <th class="th-filter-cell">
+                    <button type="button" class="th-filter-btn" data-inv-col-btn="nombre" aria-expanded="false" aria-haspopup="dialog">
+                        <span>Medicamento / Vacuna</span>
+                        <svg class="th-filter-btn__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+                        </svg>
+                    </button>
+                    <div class="th-filter-popover is-hidden" data-inv-popover="nombre" role="dialog" aria-label="Filtrar y ordenar Medicamento o Vacuna"></div>
+                </th>
+                <th class="th-filter-cell cell-center">
+                    <button type="button" class="th-filter-btn" data-inv-col-btn="rango" aria-expanded="false" aria-haspopup="dialog">
+                        <span>Rango Térmico</span>
+                        <svg class="th-filter-btn__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+                        </svg>
+                    </button>
+                    <div class="th-filter-popover is-hidden" data-inv-popover="rango" role="dialog" aria-label="Filtrar y ordenar Rango Térmico"></div>
+                </th>
+                <th class="th-filter-cell cell-center">
+                    <button type="button" class="th-filter-btn" data-inv-col-btn="stock" aria-expanded="false" aria-haspopup="dialog">
+                        <span>Stock</span>
+                        <svg class="th-filter-btn__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+                        </svg>
+                    </button>
+                    <div class="th-filter-popover is-hidden" data-inv-popover="stock" role="dialog" aria-label="Filtrar y ordenar Stock"></div>
+                </th>
+                <th class="th-filter-cell cell-right th-filter-cell--end">
+                    <button type="button" class="th-filter-btn" data-inv-col-btn="precio" aria-expanded="false" aria-haspopup="dialog">
+                        <span>Precio Unit. / Total</span>
+                        <svg class="th-filter-btn__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+                        </svg>
+                    </button>
+                    <div class="th-filter-popover is-hidden" data-inv-popover="precio" role="dialog" aria-label="Filtrar y ordenar Precio"></div>
+                </th>
+                <th class="th-filter-cell cell-center th-filter-cell--end">
+                    <button type="button" class="th-filter-btn" data-inv-col-btn="vencimiento" aria-expanded="false" aria-haspopup="dialog">
+                        <span>Vencimiento</span>
+                        <svg class="th-filter-btn__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+                        </svg>
+                    </button>
+                    <div class="th-filter-popover is-hidden" data-inv-popover="vencimiento" role="dialog" aria-label="Filtrar y ordenar Vencimiento"></div>
+                </th>
+                <th class="th-actions-only">Acciones</th>
             </tr>
         </thead>
         <tbody id="inventoryTableBody">
@@ -126,5 +169,5 @@
 {% endblock %}
 
 {% block page_js %}
-<script type="module" src="{% static 'js/pages/inventory.js' %}?v=5"></script>
+<script type="module" src="{% static 'js/pages/inventory.js' %}?v=8"></script>
 {% endblock %}

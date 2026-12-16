@@ -263,6 +263,12 @@ a.form-hint:hover {
     padding-right: 3rem;
 }
 
+/* Evita que Microsoft Edge / WebView en Windows superponga un segundo ojo nativo */
+.password-field .form-input::-ms-reveal,
+.password-field .form-input::-ms-clear {
+    display: none;
+}
+
 .password-toggle {
     position: absolute;
     right: 0.35rem;
@@ -276,11 +282,28 @@ a.form-hint:hover {
     background: transparent;
     color: #334155;
     cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+    transition: color var(--transition-fast), background-color var(--transition-fast);
 }
 
-.password-toggle:hover {
+.password-toggle:hover,
+.password-toggle.is-visible {
     color: var(--ice-500);
-    background-color: rgba(0, 168, 232, 0.12);
+    background-color: rgba(0, 168, 232, 0.14);
+}
+
+.password-toggle__icon--hide {
+    display: none;
+}
+
+.password-toggle.is-visible .password-toggle__icon--show {
+    display: none;
+}
+
+.password-toggle.is-visible .password-toggle__icon--hide {
+    display: block;
 }
 
 /* --- Verificación 2FA (Código OTP de 6 dígitos y cronómetro de 60s) --- */
@@ -566,4 +589,340 @@ form + .alert-box {
     width: 18px;
     height: 18px;
     flex-shrink: 0;
+}
+
+/* --- Filtros y Ordenamiento en Encabezados de Tabla (Inventario) --- */
+.data-table--filterable thead {
+    display: block;
+    margin-bottom: 0.8rem;
+}
+
+.data-table--filterable thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    background: transparent;
+    border: none;
+    padding: 0;
+}
+
+.data-table--filterable thead th {
+    display: block;
+    padding: 0;
+    border: none;
+}
+
+.data-table--filterable thead .th-actions-only {
+    display: none;
+}
+
+.th-filter-cell {
+    position: relative;
+}
+
+.th-filter-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.42rem;
+    min-height: 34px;
+    padding: 0.36rem 0.68rem;
+    border-radius: var(--radius-sm);
+    border: 1px solid rgba(125, 211, 252, 0.22);
+    background-color: rgba(15, 28, 46, 0.72);
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.th-filter-btn:hover,
+.th-filter-btn--open {
+    background-color: var(--bg-700);
+    border-color: rgba(125, 211, 252, 0.55);
+    color: var(--text-primary);
+}
+
+/* Cambio de color destacado cuando la columna tiene un filtro u orden activo */
+.th-filter-btn--active,
+.th-filter-btn--active:hover {
+    background: linear-gradient(135deg, rgba(2, 132, 199, 0.44), rgba(16, 185, 129, 0.32));
+    border-color: #38bdf8;
+    color: #ecfeff;
+    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.38), 0 4px 12px rgba(2, 132, 199, 0.28);
+}
+
+.th-filter-btn__icon {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+    opacity: 0.8;
+    transition: color var(--transition-fast), opacity var(--transition-fast);
+}
+
+.th-filter-btn--active .th-filter-btn__icon {
+    color: #34d399;
+    fill: rgba(52, 211, 153, 0.3);
+    opacity: 1;
+}
+
+.inv-title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 27px;
+}
+
+.th-clear-all-btn {
+    min-height: 25px;
+    height: 25px;
+    padding: 0 0.62rem;
+    font-size: 0.74rem;
+    line-height: 1;
+    border-color: rgba(56, 189, 248, 0.55);
+    background-color: rgba(2, 132, 199, 0.18);
+    color: #7dd3fc;
+}
+
+.th-clear-all-btn:hover:not(:disabled) {
+    background-color: rgba(2, 132, 199, 0.32);
+    border-color: #7dd3fc;
+    color: #ffffff;
+}
+
+.th-filter-popover {
+    position: absolute;
+    top: calc(100% + 0.35rem);
+    left: 0;
+    z-index: 45;
+    min-width: 230px;
+    max-width: 270px;
+    padding: 0.55rem;
+    border-radius: var(--radius-md);
+    background-color: #0e1c30;
+    border: 1px solid #38bdf8;
+    box-shadow: 0 16px 36px rgba(3, 8, 18, 0.78);
+    text-align: left;
+    text-transform: none;
+    letter-spacing: normal;
+    font-weight: 500;
+}
+
+.th-popover-section + .th-popover-section {
+    margin-top: 0.45rem;
+    padding-top: 0.45rem;
+    border-top: 1px solid var(--border-subtle);
+}
+
+.th-popover-heading {
+    display: block;
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #7dd3fc;
+    padding: 0.15rem 0.45rem 0.28rem;
+}
+
+.th-popover-option {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.4rem 0.55rem;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 0.81rem;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.th-popover-option:hover {
+    background-color: var(--bg-700);
+}
+
+.th-popover-option--selected {
+    background-color: rgba(14, 165, 233, 0.24);
+    color: #7dd3fc;
+    font-weight: 600;
+}
+
+.th-popover-check {
+    color: #34d399;
+    font-weight: 800;
+    flex-shrink: 0;
+}
+
+.th-popover-reset {
+    margin-top: 0.45rem;
+    color: #fca5a5;
+}
+
+/* --- Selector de Hora y Minuto con Scroll y Flechas (Bitácora) --- */
+.time-picker {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.time-picker__input {
+    padding-right: 2.85rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.time-picker__trigger {
+    position: absolute;
+    right: 0.35rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: none;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: #334155;
+    cursor: pointer;
+    transition: color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.time-picker__trigger:hover,
+.time-picker__trigger--open {
+    color: var(--ice-500);
+    background-color: rgba(0, 168, 232, 0.14);
+}
+
+.time-picker__popover {
+    position: absolute;
+    top: calc(100% + 0.35rem);
+    left: 0;
+    z-index: 50;
+    width: 238px;
+    padding: 0.65rem;
+    border-radius: var(--radius-md);
+    background-color: #0e1c30;
+    border: 1px solid #38bdf8;
+    box-shadow: 0 16px 36px rgba(3, 8, 18, 0.8);
+}
+
+.time-picker__columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+}
+
+.time-picker__col {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.3rem;
+    background-color: var(--bg-900);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    padding: 0.35rem;
+}
+
+.time-picker__col-title {
+    text-align: center;
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #7dd3fc;
+}
+
+.time-picker__step-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 26px;
+    border: 1px solid rgba(125, 211, 252, 0.28);
+    border-radius: 5px;
+    background-color: var(--bg-700);
+    color: #bae6fd;
+    font-size: 0.72rem;
+    cursor: pointer;
+    user-select: none;
+    transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.time-picker__step-btn:hover {
+    background-color: #0284c7;
+    border-color: #7dd3fc;
+    color: #ffffff;
+}
+
+.time-picker__list {
+    height: 154px;
+    overflow-y: scroll;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding-right: 3px;
+    scrollbar-width: thin;
+    scrollbar-color: #38bdf8 #091322;
+}
+
+.time-picker__list::-webkit-scrollbar {
+    width: 8px;
+}
+
+.time-picker__list::-webkit-scrollbar-track {
+    background: #091322;
+    border-radius: var(--radius-pill);
+}
+
+.time-picker__list::-webkit-scrollbar-thumb {
+    background: #38bdf8;
+    border-radius: var(--radius-pill);
+    border: 1px solid #091322;
+}
+
+.time-picker__list::-webkit-scrollbar-thumb:hover {
+    background: #7dd3fc;
+}
+
+.time-picker__option {
+    width: 100%;
+    padding: 0.32rem 0.25rem;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: 0.86rem;
+    font-weight: 600;
+    text-align: center;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.time-picker__option:hover {
+    background-color: var(--bg-700);
+}
+
+.time-picker__option--selected,
+.time-picker__option--selected:hover {
+    background-color: #0284c7;
+    color: #ffffff;
+}
+
+.time-picker__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem;
+    margin-top: 0.55rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--border-subtle);
 }
