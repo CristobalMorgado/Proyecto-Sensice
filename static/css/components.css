@@ -3,6 +3,8 @@
    ========================================================================== */
 
 .card {
+    min-width: 0;
+    max-width: 100%;
     background-color: var(--bg-800);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-lg);
@@ -430,7 +432,9 @@ form + .alert-box {
 
 /* --- Tabla Mobile-First (Tarjetas en celular, Tabla en >= 768px) --- */
 .data-table {
+    display: block;
     width: 100%;
+    max-width: 100%;
     border-collapse: collapse;
     font-size: 0.9rem;
 }
@@ -443,25 +447,42 @@ form + .alert-box {
     display: flex;
     flex-direction: column;
     gap: 0.85rem;
+    width: 100%;
 }
 
 .data-table tr {
     display: block;
+    width: 100%;
+    max-width: 100%;
     background-color: var(--bg-900);
     border: 1px solid var(--border-subtle);
     border-radius: var(--radius-md);
-    padding: 0.85rem 1rem;
+    padding: 0.85rem 0.95rem;
 }
 
 .data-table td {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.42rem 0;
+    gap: 0.65rem;
+    min-width: 0;
+    padding: 0.45rem 0;
     border-bottom: 1px solid rgba(30, 58, 95, 0.45);
     text-align: right;
     word-break: break-word;
+    overflow-wrap: anywhere;
+}
+
+.data-table td > * {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.data-table td .badge {
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.25;
 }
 
 .data-table td:last-child {
@@ -614,15 +635,53 @@ form + .alert-box {
     display: flex;
     flex-direction: column;
     align-items: flex-end;
+    min-width: 0;
+    max-width: 100%;
     gap: 0.28rem;
     text-align: right;
+}
+
+/* Cabecera a ancho completo dentro de cada tarjeta móvil/tablet de Inventario */
+.data-table--filterable .td-primary-col {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+    gap: 0.3rem;
+    padding-top: 0.1rem;
+    padding-bottom: 0.65rem;
+    margin-bottom: 0.15rem;
+    border-bottom: 1px solid rgba(56, 189, 248, 0.24);
+    text-align: left;
+}
+
+.data-table--filterable .td-primary-col::before {
+    font-size: 0.68rem;
+    color: var(--ice-300);
+    letter-spacing: 0.04em;
+}
+
+.data-table--filterable .td-primary-col .inv-cell-stack {
+    width: 100%;
+    align-items: flex-start;
+    text-align: left;
+}
+
+.data-table--filterable .td-primary-col strong {
+    font-size: 0.98rem;
+    line-height: 1.3;
+    color: #f8fafc;
+    overflow-wrap: anywhere;
+}
+
+.data-table--filterable .td-primary-col .badge {
+    text-align: left;
 }
 
 .inv-actions-group {
     display: inline-flex;
     align-items: center;
     justify-content: flex-end;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 0.4rem;
 }
 
@@ -648,14 +707,15 @@ form + .alert-box {
 
 .data-table--filterable thead {
     display: block;
+    width: 100%;
     margin-bottom: 0.85rem;
 }
 
 .data-table--filterable thead tr {
     position: relative;
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.45rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.42rem;
     background: transparent;
     border: none;
     padding: 0;
@@ -663,9 +723,13 @@ form + .alert-box {
 
 .data-table--filterable thead th {
     display: block;
-    flex: 1 1 calc(50% - 0.25rem);
+    min-width: 0;
     padding: 0;
     border: none;
+}
+
+.data-table--filterable thead th:first-child {
+    grid-column: 1 / -1;
 }
 
 .data-table--filterable thead .th-actions-only {
@@ -678,24 +742,31 @@ form + .alert-box {
 
 .th-filter-btn {
     width: 100%;
+    min-width: 0;
     display: inline-flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.38rem;
-    min-height: 33px;
-    padding: 0.34rem 0.62rem;
+    gap: 0.35rem;
+    min-height: 34px;
+    padding: 0.34rem 0.54rem;
     border-radius: var(--radius-sm);
     border: 1px solid rgba(125, 211, 252, 0.22);
     background-color: rgba(15, 28, 46, 0.72);
     color: var(--text-secondary);
     font-family: inherit;
-    font-size: 0.72rem;
+    font-size: 0.69rem;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.025em;
     cursor: pointer;
     white-space: nowrap;
     transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.th-filter-btn > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .th-filter-btn:hover,
@@ -757,10 +828,11 @@ form + .alert-box {
     position: absolute;
     top: calc(100% + 0.4rem);
     left: 0;
+    right: 0;
     z-index: 45;
-    width: min(100%, 275px);
+    width: 100%;
     min-width: 0;
-    max-width: 275px;
+    max-width: 100%;
     padding: 0.55rem;
     border-radius: var(--radius-md);
     background-color: #0e1c30;

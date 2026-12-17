@@ -629,7 +629,7 @@ class InventoryPageController {
                 {},
                 createEl(
                     "td",
-                    { attrs: { "data-label": "Medicamento / Vacuna" } },
+                    { className: "td-primary-col", attrs: { "data-label": "Medicamento / Vacuna" } },
                     createEl("div", { className: "inv-cell-stack inv-cell-stack--start" }, ...nameCellChildren)
                 ),
                 createEl(

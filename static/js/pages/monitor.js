@@ -39,15 +39,18 @@ const cryoSafeZonePlugin = {
         ctx.fillStyle = "rgba(16, 185, 129, 0.13)";
         ctx.fillRect(chartArea.left, yTop, chartArea.right - chartArea.left, bandHeight);
 
-        if (bandHeight >= 22) {
+        if (bandHeight >= 20) {
+            const plotWidth = chartArea.right - chartArea.left;
+            const isNarrowPlot = plotWidth < 250;
+            const zoneText = isNarrowPlot
+                ? "Zona Segura"
+                : `Zona Segura (${pluginOptions.tempMin.toFixed(1)} °C – ${pluginOptions.tempMax.toFixed(1)} °C)`;
             ctx.fillStyle = "rgba(167, 243, 208, 0.85)";
-            ctx.font = "600 11.5px 'Segoe UI', system-ui, sans-serif";
+            ctx.font = isNarrowPlot
+                ? "600 10.5px 'Segoe UI', system-ui, sans-serif"
+                : "600 11.5px 'Segoe UI', system-ui, sans-serif";
             ctx.textAlign = "left";
-            ctx.fillText(
-                `Zona Segura (${pluginOptions.tempMin.toFixed(1)} °C – ${pluginOptions.tempMax.toFixed(1)} °C)`,
-                chartArea.left + 10,
-                yTop + 15
-            );
+            ctx.fillText(zoneText, chartArea.left + 8, yTop + 14);
         }
         ctx.restore();
     },
@@ -79,6 +82,13 @@ const cryoAfterburnerTagPlugin = {
         const tipX = lastPoint.x;
         const tipY = Math.max(chartArea.top + 2, Math.min(chartArea.bottom - 2, lastPoint.y));
 
+        const isCompactCanvas = chart.width < 460;
+        const boxGap = isCompactCanvas ? 6 : 8;
+        const boxW = isCompactCanvas ? (isOffline ? 62 : 56) : 74;
+        const boxH = isCompactCanvas ? 22 : 24;
+        const boxX = chartArea.right + boxGap;
+        const boxY = Math.max(chartArea.top, Math.min(chartArea.bottom - boxH, tipY - boxH / 2));
+
         ctx.save();
 
         // Línea guía punteada horizontal hasta la etiqueta flotante derecha
@@ -87,18 +97,18 @@ const cryoAfterburnerTagPlugin = {
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(tipX, tipY);
-        ctx.lineTo(chartArea.right + 8, tipY);
+        ctx.lineTo(boxX, tipY);
         ctx.stroke();
         ctx.setLineDash([]);
 
         // Halo y punto luminoso en la punta viva
         ctx.beginPath();
-        ctx.arc(tipX, tipY, 7.5, 0, Math.PI * 2);
+        ctx.arc(tipX, tipY, isCompactCanvas ? 6.5 : 7.5, 0, Math.PI * 2);
         ctx.fillStyle = isOffline ? "rgba(167, 139, 250, 0.28)" : "rgba(56, 189, 248, 0.25)";
         ctx.fill();
 
         ctx.beginPath();
-        ctx.arc(tipX, tipY, 4.3, 0, Math.PI * 2);
+        ctx.arc(tipX, tipY, isCompactCanvas ? 3.8 : 4.3, 0, Math.PI * 2);
         ctx.fillStyle = accentColor;
         ctx.fill();
         ctx.lineWidth = 1.8;
@@ -106,11 +116,6 @@ const cryoAfterburnerTagPlugin = {
         ctx.stroke();
 
         // Pastilla numérica flotante (borde derecho)
-        const boxW = 74;
-        const boxH = 24;
-        const boxX = chartArea.right + 8;
-        const boxY = Math.max(chartArea.top, Math.min(chartArea.bottom - boxH, tipY - boxH / 2));
-
         ctx.fillStyle = accentColor;
         ctx.beginPath();
         if (typeof ctx.roundRect === "function") {
@@ -121,7 +126,9 @@ const cryoAfterburnerTagPlugin = {
         ctx.fill();
 
         ctx.fillStyle = "#07111f";
-        ctx.font = "700 11.5px Consolas, 'Cascadia Mono', monospace";
+        ctx.font = isCompactCanvas
+            ? "700 10.5px Consolas, 'Cascadia Mono', monospace"
+            : "700 11.5px Consolas, 'Cascadia Mono', monospace";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(labelTxt, boxX + boxW / 2, boxY + boxH / 2 + 0.5);
@@ -136,6 +143,7 @@ function formatClockOnly(dateObj) {
         hour: "2-digit",
         minute: "2-digit",
         second: "2-digit",
+        hour12: false,
     });
 }
 
@@ -143,8 +151,21 @@ function formatShortTime(isoString, includeDate = false) {
     const date = parseUtcIso(isoString);
     if (!date) return "";
     const options = includeDate
-        ? { timeZone: "America/Santiago", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }
-        : { timeZone: "America/Santiago", hour: "2-digit", minute: "2-digit", second: "2-digit" };
+        ? {
+              timeZone: "America/Santiago",
+              day: "2-digit",
+              month: "2-digit",
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: false,
+          }
+        : {
+              timeZone: "America/Santiago",
+              hour: "2-digit",
+              minute: "2-digit",
+              second: "2-digit",
+              hour12: false,
+          };
     return date.toLocaleString("es-CL", options);
 }
 
@@ -181,7 +202,7 @@ class LiveMonitorController {
         this.zoomPercent = 100; // 100 = vista completa; menor = más zoom de detalle
         this.panPercent = 100;  // 100 = anclado al presente ("En vivo")
         this.isChartExpanded = false;
-        this.isSyncingScrollbar = false;
+        this.isCompactViewport = null;
         this.pending24hFetch = false;
 
         this.emergencyContainer = document.getElementById("emergencyContainer");
@@ -230,7 +251,7 @@ class LiveMonitorController {
 
         this.initChart();
         this.bindEvents();
-        window.requestAnimationFrame(() => this.syncScrollbarPosition(100));
+        this.syncScrollbarPosition(100);
         this.fetchLiveSnapshot();
         this.startPolling();
         this.startLiveStripTicker();
@@ -252,17 +273,13 @@ class LiveMonitorController {
             window.setTimeout(() => this.chart?.resize(), 220);
         });
 
-        this.chartScrollbar?.addEventListener("scroll", () => {
-            if (this.isSyncingScrollbar || !this.chartScrollbar) return;
-            const maxScroll = this.chartScrollbar.scrollWidth - this.chartScrollbar.clientWidth;
-            if (maxScroll <= 0) return;
-
+        this.chartScrollbar?.addEventListener("input", () => {
+            if (!this.chartScrollbar) return;
             const nextPan = Math.max(
                 0,
-                Math.min(100, Math.round((this.chartScrollbar.scrollLeft / maxScroll) * 100))
+                Math.min(100, Math.round(Number(this.chartScrollbar.value)))
             );
             this.panPercent = nextPan;
-            this.chartScrollbar.setAttribute("aria-valuenow", String(nextPan));
 
             // Al desplazar la barra hacia atrás, activa exploración horaria del día
             if (nextPan < 98) {
@@ -315,11 +332,37 @@ class LiveMonitorController {
         this.attendForm?.addEventListener("submit", (event) => this.handleAttendSubmit(event));
         this.btnToggleMaintenance?.addEventListener("click", () => this.handleToggleMaintenance());
 
+        window.addEventListener("resize", () => {
+            if (this.applyResponsiveChartLayout()) {
+                this.chart?.update("none");
+            }
+        });
+
         document.addEventListener("visibilitychange", () => {
             if (document.visibilityState === "visible") {
                 this.fetchLiveSnapshot();
             }
         });
+    }
+
+    applyResponsiveChartLayout() {
+        if (!this.chart) return false;
+        const isCompact = window.innerWidth < 640;
+        if (this.isCompactViewport === isCompact) return false;
+        this.isCompactViewport = isCompact;
+
+        const opts = this.chart.options;
+        opts.layout.padding.right = isCompact ? 68 : 88;
+        opts.plugins.legend.labels.boxWidth = isCompact ? 7 : 8;
+        opts.plugins.legend.labels.boxHeight = isCompact ? 7 : 8;
+        opts.plugins.legend.labels.padding = isCompact ? 8 : 14;
+        opts.plugins.legend.labels.font = { size: isCompact ? 10.5 : 12 };
+
+        opts.scales.x.ticks.maxTicksLimit = isCompact ? 4 : 7;
+        opts.scales.x.ticks.maxRotation = 0;
+        opts.scales.x.ticks.font = { size: isCompact ? 10 : 11.5 };
+        opts.scales.y.ticks.font = { size: isCompact ? 10.5 : 11.5 };
+        return true;
     }
 
     updateWindowButtons(windowKey) {
@@ -332,15 +375,8 @@ class LiveMonitorController {
 
     syncScrollbarPosition(percent) {
         if (!this.chartScrollbar) return;
-        const maxScroll = this.chartScrollbar.scrollWidth - this.chartScrollbar.clientWidth;
-        if (maxScroll <= 0) return;
-        const clamped = Math.max(0, Math.min(100, Number(percent)));
-        this.isSyncingScrollbar = true;
-        this.chartScrollbar.scrollLeft = Math.round((maxScroll * clamped) / 100);
-        this.chartScrollbar.setAttribute("aria-valuenow", String(Math.round(clamped)));
-        window.requestAnimationFrame(() => {
-            this.isSyncingScrollbar = false;
-        });
+        const clamped = Math.max(0, Math.min(100, Math.round(Number(percent))));
+        this.chartScrollbar.value = String(clamped);
     }
 
     setWindow(windowKey) {
@@ -598,7 +634,7 @@ class LiveMonitorController {
                 },
                 scales: {
                     x: {
-                        ticks: { color: "#cbd5e1", maxTicksLimit: 7 },
+                        ticks: { color: "#cbd5e1", maxTicksLimit: 7, maxRotation: 0 },
                         grid: { color: "rgba(148, 197, 255, 0.13)" },
                     },
                     y: {
@@ -613,6 +649,7 @@ class LiveMonitorController {
                 },
             },
         });
+        this.applyResponsiveChartLayout();
     }
 
     async fetchLiveSnapshot() {
@@ -817,7 +854,10 @@ class LiveMonitorController {
         const conn = this.currentConnectivity;
         const isOfflineNow = conn?.estado === "SIN_SENAL";
 
-        const canZoomOrPan = total > MIN_VISIBLE_POINTS;
+        const canZoomOrPan = total > 2;
+        if (this.chartScrollbar) {
+            this.chartScrollbar.disabled = this.currentWindow !== "recent" && !canZoomOrPan;
+        }
         if (this.zoomSlider) this.zoomSlider.disabled = !canZoomOrPan;
         if (this.btnZoomIn) this.btnZoomIn.disabled = !canZoomOrPan || this.zoomPercent <= 10;
         if (this.btnZoomOut) this.btnZoomOut.disabled = !canZoomOrPan || this.zoomPercent >= 100;
@@ -891,9 +931,12 @@ class LiveMonitorController {
 
         let visibleSlice = this.fullSeries;
         if (canZoomOrPan) {
+            const minSlice = Math.min(total, MIN_VISIBLE_POINTS);
+            const rawCount = Math.round((total * this.zoomPercent) / 100);
+            const maxZoomedCount = this.zoomPercent < 100 ? Math.max(2, total - 1) : total;
             const visibleCount = Math.max(
-                MIN_VISIBLE_POINTS,
-                Math.min(total, Math.round((total * this.zoomPercent) / 100))
+                Math.min(2, minSlice),
+                Math.min(maxZoomedCount, Math.max(minSlice > maxZoomedCount ? 2 : minSlice, rawCount))
             );
             const maxStart = total - visibleCount;
             const startIndex = maxStart > 0 ? Math.round((maxStart * this.panPercent) / 100) : 0;

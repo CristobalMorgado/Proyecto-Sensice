@@ -4,7 +4,7 @@
 {% block title %}Monitor en Vivo | SensIce{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=12">
+<link rel="stylesheet" href="{% static 'css/dashboard.css' %}?v=13">
 {% endblock %}
 
 {% block app_content %}
@@ -119,19 +119,19 @@
 <!-- PLANO 3: DASHBOARD EN TIEMPO REAL -->
 <section class="card monitor-chart-card">
     <div class="chart-toolbar">
-        <div>
+        <div class="chart-toolbar__head">
             <h2 class="card__title">Dashboard en Tiempo Real</h2>
-        </div>
-
-        <div class="btn-group">
-            <button type="button" class="btn btn--primary btn--sm" data-window="recent" aria-pressed="true">Recientes</button>
-            <button type="button" class="btn btn--secondary btn--sm" data-window="24h" aria-pressed="false">24 Horas</button>
-            <button type="button" class="btn btn--secondary btn--sm" data-window="7d" aria-pressed="false">7 Días</button>
-            <button type="button" id="btnToggleChartSize" class="btn btn--secondary btn--sm" aria-pressed="false">Ampliar</button>
             <span id="liveRefreshPill" class="live-pill live-pill--aurora">
                 <span class="live-pill__dot" aria-hidden="true"></span>
                 <span id="liveRefreshText">En vivo</span>
             </span>
+        </div>
+
+        <div class="btn-group chart-window-group">
+            <button type="button" class="btn btn--primary btn--sm" data-window="recent" aria-pressed="true">Recientes</button>
+            <button type="button" class="btn btn--secondary btn--sm" data-window="24h" aria-pressed="false">24 Horas</button>
+            <button type="button" class="btn btn--secondary btn--sm" data-window="7d" aria-pressed="false">7 Días</button>
+            <button type="button" id="btnToggleChartSize" class="btn btn--secondary btn--sm" aria-pressed="false">Ampliar</button>
         </div>
     </div>
 
@@ -149,27 +149,24 @@
         </div>
     </div>
 
-    <!-- Barra de scroll lateral del horario y controles de zoom del gráfico -->
+    <!-- Barra deslizadora táctil del horario y controles de zoom del gráfico -->
     <div class="chart-controls">
         <div class="chart-scrollbar-wrap">
-            <div
+            <input
+                type="range"
                 id="chartScrollbar"
-                class="chart-scrollbar"
-                tabindex="0"
-                role="scrollbar"
+                class="chart-pan-slider"
+                min="0"
+                max="100"
+                step="1"
+                value="100"
                 aria-controls="liveTemperatureChart"
-                aria-orientation="horizontal"
-                aria-valuemin="0"
-                aria-valuemax="100"
-                aria-valuenow="100"
                 aria-label="Desplazar horario del día en el gráfico"
             >
-                <div class="chart-scrollbar__content" aria-hidden="true"></div>
-            </div>
         </div>
 
         <div class="chart-zoom-row">
-            <span class="form-hint">Zoom detalle (5 min ↔ vista completa):</span>
+            <span class="form-hint chart-zoom-title">Zoom detalle (5 min ↔ vista completa):</span>
             <div class="chart-zoom-slider-wrap">
                 <button type="button" id="btnZoomOut" class="btn btn--secondary btn--sm" aria-label="Alejar zoom">−</button>
                 <input
@@ -183,8 +180,10 @@
                 >
                 <button type="button" id="btnZoomIn" class="btn btn--secondary btn--sm" aria-label="Acercar zoom">+</button>
             </div>
-            <span id="chartZoomLabel" class="badge badge--ice">Vista 100%</span>
-            <button type="button" id="btnResetChartView" class="btn btn--ghost btn--sm">Ir al presente</button>
+            <div class="chart-zoom-actions">
+                <span id="chartZoomLabel" class="badge badge--ice">Vista 100%</span>
+                <button type="button" id="btnResetChartView" class="btn btn--ghost btn--sm chart-reset-btn">Ir al presente</button>
+            </div>
         </div>
     </div>
 </section>
@@ -225,5 +224,5 @@
 
 {% block page_js %}
 <script src="{% static 'vendor/chart.umd.min.js' %}?v=6"></script>
-<script type="module" src="{% static 'js/pages/monitor.js' %}?v=14"></script>
+<script type="module" src="{% static 'js/pages/monitor.js' %}?v=15"></script>
 {% endblock %}

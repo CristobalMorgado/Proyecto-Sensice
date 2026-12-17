@@ -399,8 +399,9 @@ class PasswordResetService:
     @staticmethod
     def _fingerprint(user_doc: dict[str, Any]) -> str:
         pwd_hash = user_doc.get("password_hash", "")
+        hash_digest = hashlib.sha256(pwd_hash.encode("utf-8")).hexdigest()[:12]
         version = int(user_doc.get("session_version", 1))
-        return f"{user_doc['_id']}|{version}|{pwd_hash[-12:]}"
+        return f"{user_doc['_id']}|{version}|{hash_digest}"
 
     def generate_token(self, user_doc: dict[str, Any]) -> str:
         return self.signer.sign(self._fingerprint(user_doc))

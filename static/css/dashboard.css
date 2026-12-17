@@ -160,8 +160,10 @@
 
 .monitor-meta-pill {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.35rem;
+    max-width: 100%;
     padding: 0.24rem 0.62rem;
     border-radius: var(--radius-sm);
     background-color: rgba(7, 16, 29, 0.55);
@@ -558,7 +560,7 @@
     background-color: #162b48;
     border: 1px solid rgba(125, 211, 252, 0.24);
     border-radius: var(--radius-md);
-    padding: 0.75rem 0.85rem;
+    padding: 0.5rem 0.42rem;
 }
 
 .monitor-chart-card .chart-controls {
@@ -578,99 +580,157 @@
 /* --- Gráfico Chart.js --- */
 .chart-toolbar {
     display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.65rem;
+    margin-bottom: 0.8rem;
+}
+
+.chart-toolbar__head {
+    display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem;
-    margin-bottom: 1rem;
+    gap: 0.5rem;
+}
+
+.chart-window-group {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.38rem;
+    width: 100%;
+}
+
+.chart-window-group .btn {
+    min-width: 0;
+    padding: 0.35rem 0.3rem;
+    font-size: 0.74rem;
+    white-space: nowrap;
 }
 
 .chart-wrapper {
     position: relative;
-    height: 290px;
+    height: 270px;
     width: 100%;
     transition: height 200ms ease;
 }
 
 .chart-wrapper--expanded {
-    height: 460px;
+    height: 410px;
 }
 
-/* --- Controles Interactivos de Scroll Lateral Horario y Zoom en la base del gráfico --- */
+/* --- Controles Interactivos de Scroll Táctil Horario y Zoom en la base del gráfico --- */
 .chart-controls {
-    margin-top: 0.85rem;
-    padding-top: 0.75rem;
+    margin-top: 0.8rem;
+    padding-top: 0.7rem;
     border-top: 1px solid var(--border-subtle);
     display: flex;
     flex-direction: column;
-    gap: 0.75rem;
+    gap: 0.65rem;
 }
 
 .chart-scrollbar-wrap {
     width: 100%;
+    min-height: 32px;
+    display: flex;
+    align-items: center;
 }
 
-.chart-scrollbar {
+.chart-pan-slider {
     width: 100%;
-    height: 20px;
-    overflow-x: scroll;
-    overflow-y: hidden;
+    height: 22px;
+    margin: 0;
+    padding: 0 3px;
+    appearance: none;
+    -webkit-appearance: none;
     border-radius: var(--radius-pill);
-    background-color: rgba(10, 22, 39, 0.88);
-    border: 1px solid rgba(125, 211, 252, 0.3);
-    scrollbar-color: #22d3ee #0e2038;
-    scrollbar-width: auto;
+    background-color: rgba(10, 22, 39, 0.92);
+    border: 1px solid rgba(125, 211, 252, 0.34);
+    outline: none;
     cursor: ew-resize;
+    touch-action: pan-y;
 }
 
-.chart-scrollbar:focus-visible {
+.chart-pan-slider:focus-visible {
     outline: 2px solid #38bdf8;
     outline-offset: 2px;
 }
 
-.chart-scrollbar::-webkit-scrollbar {
+.chart-pan-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 54px;
     height: 14px;
-}
-
-.chart-scrollbar::-webkit-scrollbar-track {
-    background: #0e2038;
     border-radius: var(--radius-pill);
-}
-
-.chart-scrollbar::-webkit-scrollbar-thumb {
     background: linear-gradient(90deg, #0ea5e9, #22d3ee);
-    border-radius: var(--radius-pill);
-    border: 2px solid #0e2038;
+    border: 1px solid rgba(224, 242, 254, 0.65);
+    box-shadow: 0 0 10px rgba(34, 211, 238, 0.38);
     cursor: grab;
 }
 
-.chart-scrollbar::-webkit-scrollbar-thumb:hover {
+.chart-pan-slider::-webkit-slider-thumb:hover {
     background: linear-gradient(90deg, #38bdf8, #67e8f9);
 }
 
-.chart-scrollbar::-webkit-scrollbar-thumb:active {
+.chart-pan-slider::-webkit-slider-thumb:active {
     cursor: grabbing;
+    background: linear-gradient(90deg, #38bdf8, #67e8f9);
 }
 
-.chart-scrollbar__content {
-    width: 400%;
-    min-width: 1600px;
-    height: 1px;
+.chart-pan-slider::-moz-range-track {
+    height: 14px;
+    background: transparent;
+    border: none;
+}
+
+.chart-pan-slider::-moz-range-thumb {
+    width: 54px;
+    height: 14px;
+    border-radius: var(--radius-pill);
+    background: linear-gradient(90deg, #0ea5e9, #22d3ee);
+    border: 1px solid rgba(224, 242, 254, 0.65);
+    box-shadow: 0 0 10px rgba(34, 211, 238, 0.38);
+    cursor: grab;
+}
+
+.chart-pan-slider::-moz-range-thumb:hover {
+    background: linear-gradient(90deg, #38bdf8, #67e8f9);
+}
+
+.chart-pan-slider:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
 }
 
 .chart-zoom-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.6rem;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
+}
+
+.chart-zoom-title {
+    font-size: 0.76rem;
 }
 
 .chart-zoom-slider-wrap {
-    flex: 1;
-    min-width: 150px;
+    width: 100%;
+    min-width: 0;
     display: flex;
     align-items: center;
     gap: 0.5rem;
+}
+
+.chart-zoom-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.chart-reset-btn {
+    border: 1px solid var(--border-subtle);
+    background-color: rgba(15, 28, 46, 0.65);
+    color: var(--text-primary);
 }
 
 .range-slider {
@@ -800,27 +860,29 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem 1rem;
-    padding: 0.5rem 0.85rem;
-    margin-bottom: 0.65rem;
+    gap: 0.4rem 0.85rem;
+    padding: 0.45rem 0.68rem;
+    margin-bottom: 0.6rem;
     border-radius: 0.65rem;
     background: rgba(11, 23, 42, 0.72);
     border: 1px solid rgba(125, 211, 252, 0.16);
     font-family: Consolas, "Cascadia Mono", ui-monospace, monospace;
-    font-size: 0.8rem;
+    font-size: 0.75rem;
 }
 
 .afterburner-strip__meta {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.65rem 1rem;
+    gap: 0.45rem 0.8rem;
+    min-width: 0;
 }
 
 .afterburner-strip__range {
     color: #cbd5e1;
-    font-size: 0.78rem;
+    font-size: 0.74rem;
     font-weight: 600;
+    overflow-wrap: anywhere;
 }
 
 .afterburner-stat--age {
@@ -830,6 +892,42 @@
 .afterburner-stat--offline {
     color: #c4b5fd;
     font-weight: 700;
+}
+
+@media (min-width: 640px) {
+    .monitor-chart-stage {
+        padding: 0.75rem 0.85rem;
+    }
+
+    .chart-toolbar {
+        flex-direction: row;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin-bottom: 1rem;
+    }
+
+    .chart-window-group {
+        display: flex;
+        flex-wrap: wrap;
+        width: auto;
+        gap: 0.5rem;
+    }
+
+    .chart-window-group .btn {
+        padding: 0.35rem 0.75rem;
+        font-size: 0.8125rem;
+    }
+
+    .afterburner-strip {
+        padding: 0.5rem 0.85rem;
+        font-size: 0.8rem;
+    }
+
+    .afterburner-strip__range {
+        font-size: 0.78rem;
+    }
 }
 
 @media (min-width: 768px) {
@@ -843,15 +941,9 @@
         padding: 1.15rem 1.35rem;
     }
 
-    .monitor-hero__grid {
-        flex-direction: row;
-        align-items: center;
-        justify-content: space-between;
-    }
-
-    .monitor-readout {
-        grid-template-columns: minmax(215px, 1.12fr) minmax(185px, 1fr);
-        min-width: 410px;
+    .monitor-hero__identity {
+        min-width: 0;
+        flex: 1 1 auto;
     }
 
     .kpi-strip {
@@ -864,5 +956,35 @@
 
     .chart-wrapper--expanded {
         height: 540px;
+    }
+
+    .chart-zoom-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.65rem;
+    }
+
+    .chart-zoom-slider-wrap {
+        flex: 1;
+        width: auto;
+        min-width: 160px;
+    }
+
+    .chart-zoom-actions {
+        justify-content: flex-end;
+    }
+}
+
+@media (min-width: 960px) {
+    .monitor-hero__grid {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .monitor-readout {
+        grid-template-columns: minmax(215px, 1.12fr) minmax(185px, 1fr);
+        min-width: 410px;
     }
 }

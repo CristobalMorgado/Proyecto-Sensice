@@ -87,18 +87,26 @@ function initMobileDrawer() {
     const openDrawer = () => {
         drawer.classList.remove("is-hidden");
         backdrop.classList.remove("is-hidden");
+        document.body.classList.add("is-drawer-open");
         toggleBtn.setAttribute("aria-expanded", "true");
     };
 
     const closeDrawer = () => {
         drawer.classList.add("is-hidden");
         backdrop.classList.add("is-hidden");
+        document.body.classList.remove("is-drawer-open");
         toggleBtn.setAttribute("aria-expanded", "false");
     };
 
     toggleBtn.addEventListener("click", openDrawer);
     if (closeBtn) closeBtn.addEventListener("click", closeDrawer);
     backdrop.addEventListener("click", closeDrawer);
+
+    window.addEventListener("resize", () => {
+        if (window.innerWidth >= 960 && !drawer.classList.contains("is-hidden")) {
+            closeDrawer();
+        }
+    });
 
     document.addEventListener("keydown", (event) => {
         if (event.key === "Escape" && !drawer.classList.contains("is-hidden")) {

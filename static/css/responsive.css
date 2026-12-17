@@ -45,6 +45,12 @@
         flex: 0 0 auto;
     }
 
+    .data-table--filterable thead tr {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+    }
+
     .data-table--filterable thead th {
         flex: 0 0 auto;
     }
@@ -52,6 +58,14 @@
     .th-filter-btn {
         width: auto;
         justify-content: center;
+        padding: 0.34rem 0.64rem;
+        font-size: 0.72rem;
+    }
+
+    .th-filter-popover {
+        right: auto;
+        width: min(100%, 275px);
+        max-width: 275px;
     }
 }
 
@@ -73,16 +87,22 @@
     }
 
     /* En tablet y escritorio las tablas generales recuperan formato tabular limpio */
+    .data-table:not(.data-table--filterable) {
+        display: table;
+    }
+
     .data-table:not(.data-table--filterable) thead {
         display: table-header-group;
     }
 
     .data-table:not(.data-table--filterable) tbody {
         display: table-row-group;
+        width: auto;
     }
 
     .data-table:not(.data-table--filterable) tr {
         display: table-row;
+        width: auto;
         background-color: transparent;
         border: none;
         border-bottom: 1px solid var(--border-subtle);
@@ -131,6 +151,10 @@
         justify-content: flex-end;
     }
 
+    .data-table:not(.data-table--filterable) td .badge {
+        white-space: nowrap;
+    }
+
     .data-table:not(.data-table--filterable) .cell-center {
         text-align: center;
     }
@@ -160,19 +184,26 @@
     }
 
     /* En >= 1024px la tabla de 6 columnas con filtros de Inventario cabe completa sin desbordar */
+    .data-table--filterable {
+        display: table;
+    }
+
     .data-table--filterable thead {
         display: table-header-group;
+        width: auto;
         margin-bottom: 0;
     }
 
     .data-table--filterable tbody {
         display: table-row-group;
+        width: auto;
     }
 
     .data-table--filterable tr,
     .data-table--filterable thead tr {
         display: table-row;
         position: static;
+        width: auto;
         background-color: transparent;
         border: none;
         border-bottom: 1px solid var(--border-subtle);
@@ -206,12 +237,22 @@
         white-space: nowrap;
     }
 
-    .data-table--filterable td {
+    .data-table--filterable td,
+    .data-table--filterable .td-primary-col {
         display: table-cell;
         padding: 0.78rem 0.55rem;
+        margin-bottom: 0;
         border-bottom: none;
         text-align: left;
         vertical-align: middle;
+    }
+
+    .data-table--filterable .td-primary-col strong {
+        font-size: 0.9rem;
+    }
+
+    .data-table--filterable td:not(.td-primary-col) .badge {
+        white-space: nowrap;
     }
 
     .data-table--filterable td:last-child {
@@ -239,6 +280,7 @@
 
     .data-table--filterable .td-actions-col .inv-actions-group {
         justify-content: center;
+        flex-wrap: nowrap;
     }
 
     .inv-cell-stack--start {
@@ -257,6 +299,7 @@
     }
 
     .th-filter-popover {
+        right: auto;
         width: auto;
         min-width: 230px;
         max-width: 270px;

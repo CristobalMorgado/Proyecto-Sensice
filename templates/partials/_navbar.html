@@ -63,16 +63,16 @@
             <img src="{% static 'img/sensice-icon.png' %}" alt="Logo SensIce" class="brand__logo-img">
             <span>Sens<span class="brand__accent">Ice</span></span>
         </a>
-        <button type="button" class="btn btn--ghost btn--sm" id="mobileMenuClose" aria-label="Cerrar menú">
+        <button type="button" class="btn btn--ghost btn--sm mobile-drawer__close-btn" id="mobileMenuClose" aria-label="Cerrar menú">
             Cerrar
         </button>
     </div>
 
     {% if SENSICE_CURRENT_USER %}
-    <div class="check-list__item">
-        <div>
-            <strong>{{ SENSICE_CURRENT_USER.nombre }}</strong>
-            <div class="form-hint">{{ SENSICE_CURRENT_USER.email }}</div>
+    <div class="mobile-drawer__user">
+        <div class="mobile-drawer__user-info">
+            <strong class="mobile-drawer__user-name">{{ SENSICE_CURRENT_USER.nombre }}</strong>
+            <div class="form-hint mobile-drawer__user-email">{{ SENSICE_CURRENT_USER.email }}</div>
         </div>
         <span class="badge badge--ice">{{ SENSICE_CURRENT_USER.rol }}</span>
     </div>
