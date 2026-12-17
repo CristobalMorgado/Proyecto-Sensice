@@ -40,7 +40,7 @@
         <span id="invEquipRangeBadge" class="badge badge--ice">Refrigerador: 2.0 °C a 8.0 °C</span>
     </div>
 
-    <form id="formInsumo" class="form-grid form-grid--4" autocomplete="off" novalidate>
+    <form id="formInsumo" class="form-grid form-grid--4 inv-form-grid" autocomplete="off" novalidate>
         <input type="hidden" id="insumoEditId">
 
         <div class="form-group">
@@ -79,7 +79,7 @@
         </div>
 
         <div class="form-group">
-            <span class="form-label">&nbsp;</span>
+            <span class="form-label inv-form-spacer">&nbsp;</span>
             <div class="btn-group">
                 <button type="submit" id="btnSaveInsumo" class="btn btn--primary btn--full">Registrar Medicamento</button>
                 <button type="button" id="btnCancelEditInsumo" class="btn btn--secondary btn--full is-hidden">Cancelar Edición</button>
@@ -101,7 +101,7 @@
             <p class="card__subtitle">La baja lógica retira el producto de circulación sin destruir su respaldo histórico sanitario.</p>
         </div>
 
-        <div class="btn-group">
+        <div class="btn-group inv-toolbar-actions">
             <input type="search" id="invSearchInput" placeholder="Buscar por nombre o lote..." class="form-input form-input--compact form-input--inline" aria-label="Buscar medicamento o lote">
             <button type="button" id="btnInvFilterActive" class="btn btn--primary btn--sm" aria-pressed="true">Mostrar activos</button>
             <button type="button" id="btnInvFilterAll" class="btn btn--secondary btn--sm" aria-pressed="false">Mostrar todos</button>
@@ -169,5 +169,5 @@
 {% endblock %}
 
 {% block page_js %}
-<script type="module" src="{% static 'js/pages/inventory.js' %}?v=8"></script>
+<script type="module" src="{% static 'js/pages/inventory.js' %}?v=9"></script>
 {% endblock %}

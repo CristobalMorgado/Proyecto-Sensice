@@ -19,12 +19,39 @@
         padding: 2.25rem 2rem;
     }
 
-    .form-grid--2 {
+    .form-grid--2,
+    .inv-form-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .inv-form-spacer {
+        display: block;
     }
 
     .form-input--inline {
         width: 240px;
+    }
+
+    .inv-toolbar-actions {
+        width: auto;
+    }
+
+    .inv-toolbar-actions .form-input--inline {
+        width: 240px;
+        flex: 0 1 240px;
+    }
+
+    .inv-toolbar-actions .btn {
+        flex: 0 0 auto;
+    }
+
+    .data-table--filterable thead th {
+        flex: 0 0 auto;
+    }
+
+    .th-filter-btn {
+        width: auto;
+        justify-content: center;
     }
 }
 
@@ -41,19 +68,20 @@
         grid-template-columns: repeat(4, minmax(0, 1fr));
     }
 
-    /* En tablet y escritorio las tablas recuperan formato tabular limpio */
-    .data-table thead,
-    .data-table--filterable thead {
-        display: table-header-group;
-        margin-bottom: 0;
+    .inv-form-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .data-table tbody {
+    /* En tablet y escritorio las tablas generales recuperan formato tabular limpio */
+    .data-table:not(.data-table--filterable) thead {
+        display: table-header-group;
+    }
+
+    .data-table:not(.data-table--filterable) tbody {
         display: table-row-group;
     }
 
-    .data-table tr,
-    .data-table--filterable thead tr {
+    .data-table:not(.data-table--filterable) tr {
         display: table-row;
         background-color: transparent;
         border: none;
@@ -62,13 +90,11 @@
         padding: 0;
     }
 
-    .data-table tbody tr:hover {
+    .data-table:not(.data-table--filterable) tbody tr:hover {
         background-color: rgba(23, 39, 64, 0.45);
     }
 
-    .data-table th,
-    .data-table--filterable thead th {
-        display: table-cell;
+    .data-table:not(.data-table--filterable) th {
         padding: 0.75rem 0.85rem;
         text-align: left;
         font-size: 0.75rem;
@@ -80,30 +106,7 @@
         vertical-align: middle;
     }
 
-    .data-table--filterable thead .th-actions-only {
-        display: table-cell;
-        padding: 0.75rem 0.85rem 0.75rem 1.4rem;
-        text-align: center;
-        vertical-align: middle;
-        white-space: nowrap;
-    }
-
-    .data-table .td-actions-col {
-        text-align: center;
-        padding-left: 1.4rem;
-    }
-
-    .data-table .td-actions-col .btn-group {
-        justify-content: center;
-        flex-wrap: nowrap;
-    }
-
-    .th-filter-cell--end .th-filter-popover {
-        left: auto;
-        right: 0;
-    }
-
-    .data-table td {
+    .data-table:not(.data-table--filterable) td {
         display: table-cell;
         padding: 0.85rem;
         border-bottom: none;
@@ -111,24 +114,24 @@
         vertical-align: middle;
     }
 
-    .data-table td:last-child {
+    .data-table:not(.data-table--filterable) td:last-child {
         padding-top: 0.85rem;
     }
 
-    .data-table td::before {
+    .data-table:not(.data-table--filterable) td::before {
         content: none;
         display: none;
     }
 
-    .data-table .cell-right {
+    .data-table:not(.data-table--filterable) .cell-right {
         text-align: right;
     }
 
-    .data-table .cell-right .btn-group {
+    .data-table:not(.data-table--filterable) .cell-right .btn-group {
         justify-content: flex-end;
     }
 
-    .data-table .cell-center {
+    .data-table:not(.data-table--filterable) .cell-center {
         text-align: center;
     }
 }
@@ -150,5 +153,117 @@
 @media (min-width: 1024px) {
     .main-content {
         padding-block: 1.75rem 3rem;
+    }
+
+    .inv-form-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    /* En >= 1024px la tabla de 6 columnas con filtros de Inventario cabe completa sin desbordar */
+    .data-table--filterable thead {
+        display: table-header-group;
+        margin-bottom: 0;
+    }
+
+    .data-table--filterable tbody {
+        display: table-row-group;
+    }
+
+    .data-table--filterable tr,
+    .data-table--filterable thead tr {
+        display: table-row;
+        position: static;
+        background-color: transparent;
+        border: none;
+        border-bottom: 1px solid var(--border-subtle);
+        border-radius: 0;
+        padding: 0;
+    }
+
+    .data-table--filterable tbody tr:hover {
+        background-color: rgba(23, 39, 64, 0.45);
+    }
+
+    .data-table--filterable thead th {
+        display: table-cell;
+        position: relative;
+        padding: 0.7rem 0.55rem;
+        text-align: left;
+        font-size: 0.73rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        color: var(--text-secondary);
+        border-bottom: 1px solid var(--border-strong);
+        vertical-align: middle;
+    }
+
+    .data-table--filterable thead .th-actions-only {
+        display: table-cell;
+        padding: 0.7rem 0.55rem 0.7rem 1rem;
+        text-align: center;
+        vertical-align: middle;
+        white-space: nowrap;
+    }
+
+    .data-table--filterable td {
+        display: table-cell;
+        padding: 0.78rem 0.55rem;
+        border-bottom: none;
+        text-align: left;
+        vertical-align: middle;
+    }
+
+    .data-table--filterable td:last-child {
+        padding-top: 0.78rem;
+    }
+
+    .data-table--filterable td::before {
+        content: none;
+        display: none;
+    }
+
+    .data-table--filterable .cell-right {
+        text-align: right;
+    }
+
+    .data-table--filterable .cell-center {
+        text-align: center;
+    }
+
+    .data-table--filterable .td-actions-col {
+        text-align: center;
+        padding-left: 1rem;
+        white-space: nowrap;
+    }
+
+    .data-table--filterable .td-actions-col .inv-actions-group {
+        justify-content: center;
+    }
+
+    .inv-cell-stack--start {
+        align-items: flex-start;
+        text-align: left;
+    }
+
+    .inv-cell-stack--center {
+        align-items: center;
+        text-align: center;
+    }
+
+    .inv-cell-stack--end {
+        align-items: flex-end;
+        text-align: right;
+    }
+
+    .th-filter-popover {
+        width: auto;
+        min-width: 230px;
+        max-width: 270px;
+    }
+
+    .th-filter-cell--end .th-filter-popover {
+        left: auto;
+        right: 0;
     }
 }

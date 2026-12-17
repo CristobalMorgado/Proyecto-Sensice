@@ -591,13 +591,68 @@ form + .alert-box {
     flex-shrink: 0;
 }
 
-/* --- Filtros y Ordenamiento en Encabezados de Tabla (Inventario) --- */
+/* --- Filtros, Acciones y Diseño Responsivo de Inventario --- */
+.inv-form-spacer {
+    display: none;
+}
+
+.inv-toolbar-actions {
+    width: 100%;
+}
+
+.inv-toolbar-actions .form-input--inline {
+    width: 100%;
+    flex: 1 1 100%;
+}
+
+.inv-toolbar-actions .btn {
+    flex: 1 1 calc(50% - 0.25rem);
+    white-space: nowrap;
+}
+
+.inv-cell-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.28rem;
+    text-align: right;
+}
+
+.inv-actions-group {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+    gap: 0.4rem;
+}
+
+.inv-action-btn {
+    min-height: 30px;
+    padding: 0.28rem 0.62rem;
+    font-size: 0.74rem;
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+}
+
+.data-table--filterable td.table-empty {
+    justify-content: center;
+    text-align: center;
+}
+
+.data-table--filterable td.table-empty::before {
+    content: none;
+    display: none;
+}
+
 .data-table--filterable thead {
     display: block;
-    margin-bottom: 0.8rem;
+    margin-bottom: 0.85rem;
 }
 
 .data-table--filterable thead tr {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     gap: 0.45rem;
@@ -608,6 +663,7 @@ form + .alert-box {
 
 .data-table--filterable thead th {
     display: block;
+    flex: 1 1 calc(50% - 0.25rem);
     padding: 0;
     border: none;
 }
@@ -617,24 +673,26 @@ form + .alert-box {
 }
 
 .th-filter-cell {
-    position: relative;
+    position: static;
 }
 
 .th-filter-btn {
+    width: 100%;
     display: inline-flex;
     align-items: center;
-    gap: 0.42rem;
-    min-height: 34px;
-    padding: 0.36rem 0.68rem;
+    justify-content: space-between;
+    gap: 0.38rem;
+    min-height: 33px;
+    padding: 0.34rem 0.62rem;
     border-radius: var(--radius-sm);
     border: 1px solid rgba(125, 211, 252, 0.22);
     background-color: rgba(15, 28, 46, 0.72);
     color: var(--text-secondary);
     font-family: inherit;
-    font-size: 0.74rem;
+    font-size: 0.72rem;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.03em;
     cursor: pointer;
     white-space: nowrap;
     transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), box-shadow var(--transition-fast);
@@ -697,11 +755,12 @@ form + .alert-box {
 
 .th-filter-popover {
     position: absolute;
-    top: calc(100% + 0.35rem);
+    top: calc(100% + 0.4rem);
     left: 0;
     z-index: 45;
-    min-width: 230px;
-    max-width: 270px;
+    width: min(100%, 275px);
+    min-width: 0;
+    max-width: 275px;
     padding: 0.55rem;
     border-radius: var(--radius-md);
     background-color: #0e1c30;

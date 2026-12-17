@@ -588,29 +588,29 @@ class InventoryPageController {
 
             const expiryCell = createEl(
                 "div",
-                { className: "stack-sm" },
+                { className: "inv-cell-stack inv-cell-stack--center" },
                 createEl("span", { text: formatIsoDateCL(item.fecha_vencimiento) }),
                 createEl("span", { className: expiryMeta.cls, text: expiryMeta.label })
             );
 
             const priceCell = createEl(
                 "div",
-                { className: "stack-sm" },
+                { className: "inv-cell-stack inv-cell-stack--end" },
                 createEl("strong", { text: formatCLP(item.precio_unitario) }),
                 createEl("span", { className: "form-hint", text: `Total: ${formatCLP(item.valor_total)}` })
             );
 
-            const actionsGroup = createEl("div", { className: "btn-group" });
+            const actionsGroup = createEl("div", { className: "btn-group inv-actions-group" });
             if (item.activo) {
                 const editBtn = createEl("button", {
-                    className: "btn btn--secondary btn--sm",
+                    className: "btn btn--secondary btn--sm inv-action-btn",
                     text: "Editar",
                     attrs: { type: "button" },
                 });
                 editBtn.addEventListener("click", () => this.startEdit(item));
 
                 const bajaBtn = createEl("button", {
-                    className: "btn btn--danger btn--sm",
+                    className: "btn btn--danger btn--sm inv-action-btn",
                     text: "Dar de Baja",
                     attrs: { type: "button" },
                 });
@@ -627,7 +627,11 @@ class InventoryPageController {
             const tr = createEl(
                 "tr",
                 {},
-                createEl("td", { attrs: { "data-label": "Medicamento / Vacuna" } }, createEl("div", { className: "stack-sm" }, ...nameCellChildren)),
+                createEl(
+                    "td",
+                    { attrs: { "data-label": "Medicamento / Vacuna" } },
+                    createEl("div", { className: "inv-cell-stack inv-cell-stack--start" }, ...nameCellChildren)
+                ),
                 createEl(
                     "td",
                     { className: "cell-center", attrs: { "data-label": "Rango Térmico" } },
